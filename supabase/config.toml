@@ -1,0 +1,8 @@
+# Optional Supabase CLI config. Phase 1 can apply SQL via the Dashboard SQL Editor.
+# If you use the CLI later: supabase db push / supabase db reset
+
+[project]
+# id is set by `supabase link`
+
+[db]
+major_version = 15
