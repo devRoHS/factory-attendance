@@ -1,0 +1,3 @@
+# Cloudflare Pages SPA fallback — serve index.html for client routes
+# (/admin/qr, /app, /login, etc.) so deep links and refresh work.
+/*    /index.html   200
