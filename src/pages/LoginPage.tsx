@@ -1,9 +1,26 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+
+/** Only allow same-origin relative paths (e.g. /app?token=…). */
+function safeNextPath(raw: string | null, role: 'admin' | 'employee'): string {
+  const fallback = role === 'admin' ? '/admin' : '/app'
+  if (!raw) return fallback
+  let decoded = raw
+  try {
+    decoded = decodeURIComponent(raw)
+  } catch {
+    return fallback
+  }
+  if (!decoded.startsWith('/') || decoded.startsWith('//') || decoded.startsWith('/login')) {
+    return fallback
+  }
+  return decoded
+}
 
 export function LoginPage() {
   const { signIn, session, profile, loading, configured } = useAuth()
+  const [searchParams] = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -11,7 +28,10 @@ export function LoginPage() {
 
   if (!loading && session && profile) {
     return (
-      <Navigate to={profile.role === 'admin' ? '/admin' : '/app'} replace />
+      <Navigate
+        to={safeNextPath(searchParams.get('next'), profile.role)}
+        replace
+      />
     )
   }
 
