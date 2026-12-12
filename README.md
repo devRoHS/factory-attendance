@@ -110,15 +110,15 @@ where id = '<paste-kiosk-auth-user-uuid-from-dashboard>';
 ```
 
 4. On the entrance phone: sign in as that kiosk user → you land on `/admin/qr` only.
-5. Confirm the account **cannot** open `/admin`, `/admin/live`, `/admin/history`, `/admin/export`, `/admin/schedule`, or `/app` (ProtectedRoute bounces back to `/admin/qr`).
-6. RLS: kiosk may call `mint_qr_token` and read active sites; it cannot read attendance history, edit schedules, export, or manage users.
+5. Confirm the account **cannot** open `/admin`, `/admin/live`, `/admin/history`, `/admin/export`, `/admin/schedule`, `/admin/crews`, or `/app` (ProtectedRoute bounces back to `/admin/qr`).
+6. RLS: kiosk may call `mint_qr_token` and read active sites; it cannot read attendance history, edit schedules, manage crew membership, export, or manage users.
 
 ### 7. Optional placeholder employees (no real PII)
 
 1. Add Auth users like `employee-a1@example.com` with metadata `{ "full_name": "Employee A1" }`.
-2. Attach them to crews with SQL (see comments in `supabase/seed.sql`).
+2. Attach them to crews in the app (**Admin → Crew membership**) or with SQL (see comments in `supabase/seed.sql`).
 
-Example membership (replace the profile UUID):
+Example membership SQL (replace the profile UUID) — prefer the admin UI after deploy:
 
 ```sql
 insert into public.crew_memberships (crew_id, employee_id, valid_from)
@@ -128,6 +128,21 @@ values (
   (timezone('America/Chicago', now()))::date
 );
 ```
+
+---
+
+## Crew membership editor
+
+Requires Phase 1 schema/RLS (`crew_memberships_write_admin`) and seeded crews. No new migration.
+
+1. Sign in as **admin** → **Crew membership** (`/admin/crews`).
+2. Confirm each active crew lists today’s members (America/Chicago).
+3. **Unassigned** lists active employees with no membership covering today.
+4. Use **Move to…** / **Assign to…** to place someone on a crew effective today (prior open membership ends yesterday CT; new row `valid_from` = today).
+5. Optional **Unassign** ends membership so they appear under Unassigned.
+6. Open **Live status** — the person should appear under the new crew. Employee `/app` today crew updates after refresh.
+
+This page edits **who is on which crew**. The schedule editor (`/admin/schedule`) still paints **crew × date** day/night/off only.
 
 ---
 
@@ -172,7 +187,7 @@ Employees never see these admin routes (ProtectedRoute + RLS).
 
 ### Employee today + week view
 
-1. Attach the employee to a crew (`crew_memberships` — see step 6 above).
+1. Attach the employee to a crew via **Admin → Crew membership** (or SQL — see step 7 above).
 2. Sign in as that **employee** → `/app`.
 3. Confirm **Today** shows crew name + Day / Night / Off (or “Not set” if the admin has not painted today).
 4. Open **View my week** (`/app/schedule`) and walk Prev / This / Next week.
@@ -281,6 +296,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/export` | admin | Period CSV export (hours + in/out) |
 | `/admin/qr` | admin **or kiosk** | Fullscreen rotating QR kiosk + manual mint; kiosk users land here only |
 | `/admin/schedule` | admin | 4-crew week grid; copy week; save & publish |
+| `/admin/crews` | admin | Assign / move employees between crews (effective today CT) |
 
 ### Client session timeout
 

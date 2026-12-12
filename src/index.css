@@ -832,3 +832,56 @@ h3 {
   border: 1px dashed var(--line);
   color: var(--muted);
 }
+
+.crew-member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.crew-member-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.crew-member-row:last-child {
+  border-bottom: none;
+}
+
+.crew-member-name {
+  font-weight: 600;
+  min-width: 8rem;
+}
+
+.crew-member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  align-items: center;
+}
+
+.crew-member-action {
+  margin: 0;
+}
+
+.btn-compact {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

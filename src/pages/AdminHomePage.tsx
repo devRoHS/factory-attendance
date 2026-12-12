@@ -19,6 +19,7 @@ export function AdminHomePage() {
           <Link to="/admin/history">History</Link>
           <Link to="/admin/export">Excel / CSV export</Link>
           <Link to="/admin/schedule">Schedule editor</Link>
+          <Link to="/admin/crews">Crew membership</Link>
           <Link to="/admin/qr">QR kiosk / mint</Link>
         </nav>
         <ul className="placeholder-list">
@@ -26,6 +27,7 @@ export function AdminHomePage() {
           <li>History — filter employee, crew, site, date range</li>
           <li>Export — period in/out + hours summary CSV</li>
           <li>Schedule editor — 4 crews × week day/night/off</li>
+          <li>Crew membership — assign / move people between crews</li>
           <li>Fullscreen rotating QR for entrance phone</li>
         </ul>
         <p className="muted">
