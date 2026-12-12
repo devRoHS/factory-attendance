@@ -5,8 +5,8 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting (later):** Cloudflare Pages
 
-**Phase 5 (this branch):** admin live status, history filters, Excel-friendly CSV export.  
-**Still later:** polish / security pass, Cloudflare deploy, location soft.
+**Kiosk role (this branch):** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as full admin.  
+**Still later:** polish / Cloudflare deploy, location soft.
 
 ---
 
@@ -54,9 +54,10 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251212000001_initial_schema.sql` — includes `shift_assignments` (crew × CT `work_date` × day|night|off)
    - `supabase/migrations/20251212000002_rls.sql` — admin write / employees read own crew’s assignments
    - `supabase/migrations/20251212000003_clock_qr_rpcs.sql` ← Phase 2 (mint + clock RPCs)
+   - `supabase/migrations/20251212000004_kiosk_role.sql` ← **kiosk role** (enum + RLS + mint/clock RPC updates)
 3. Then run `supabase/seed.sql` (creates Main Factory site + Crew A–D; no real PII).
 
-**Phase 4–5 add no new migration** — schedule + attendance tables/RLS shipped in Phase 1; live/history/export use admin `SELECT` on those tables via the anon key (no service role in the frontend). If Phase 1–3 were already applied, you do not need new SQL for Phase 5.
+If Phase 1–3 were already applied, paste **only** `20251212000004_kiosk_role.sql` for this change. Phase 4–5 added no schema migrations.
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -89,7 +90,29 @@ where id = '<paste-auth-user-uuid-from-dashboard>';
 
 3. Sign in at `/login`. You should land on `/admin`.
 
-### 6. Optional placeholder employees (no real PII)
+### 6. Create the entrance **kiosk** user (recommended)
+
+Do **not** leave a full admin session on the spare entrance phone. Use a dedicated Auth user with `profiles.role = 'kiosk'`.
+
+1. Apply migration `20251212000004_kiosk_role.sql` (SQL Editor) if you have not already.
+2. **Authentication** → **Users** → **Add user** (e.g. `kiosk@your-factory.local` + strong password).
+   - Optional metadata so the profile trigger picks it up:  
+     `{ "full_name": "Entrance Kiosk", "role": "kiosk" }`
+3. If the profile was created as `employee` (or you skipped metadata), set the role in SQL Editor:
+
+```sql
+update public.profiles
+set role = 'kiosk',
+    full_name = 'Entrance Kiosk',
+    is_active = true
+where id = '<paste-kiosk-auth-user-uuid-from-dashboard>';
+```
+
+4. On the entrance phone: sign in as that kiosk user → you land on `/admin/qr` only.
+5. Confirm the account **cannot** open `/admin`, `/admin/live`, `/admin/history`, `/admin/export`, `/admin/schedule`, or `/app` (ProtectedRoute bounces back to `/admin/qr`).
+6. RLS: kiosk may call `mint_qr_token` and read active sites; it cannot read attendance history, edit schedules, export, or manage users.
+
+### 7. Optional placeholder employees (no real PII)
 
 1. Add Auth users like `employee-a1@example.com` with metadata `{ "full_name": "Employee A1" }`.
 2. Attach them to crews with SQL (see comments in `supabase/seed.sql`).
@@ -158,18 +181,38 @@ Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00�
 
 ---
 
-## Phase 3 — entrance QR kiosk
+## Phase 3 — entrance QR kiosk (+ kiosk-only role)
 
 ### Setup on the old phone
 
 1. Deploy or open the app URL on the **spare entrance phone** (Chrome/Samsung Internet preferred).
-2. Sign in as **admin** (leave this session signed in on that phone only).
-3. Open **QR kiosk** (`/admin/qr`).
+2. Sign in as the dedicated **kiosk** user (preferred) — or admin if you have not created the kiosk account yet. Prefer kiosk so employees who touch the phone cannot reach live/history/export.
+3. You should be on **QR kiosk** (`/admin/qr`). Kiosk users cannot leave this page via in-app nav.
 4. Choose site + TTL (default 180s) → **Start kiosk display**.
 5. Tap **Fullscreen** if the browser did not enter fullscreen automatically.
-6. Employees scan the large QR with their phone camera (opens `/app?token=…`) or paste the raw token on `/app`.
+6. Pin the screen (below) so Back / Home do not escape the browser.
+7. Employees scan the large QR with their phone camera (opens `/app?token=…`) or paste the raw token on `/app`.
 
 The kiosk remints via `mint_qr_token` shortly before TTL expiry so scanners rarely hit a dead code.
+
+### Android Screen pinning / 화면 고정 (old phones)
+
+Use the OS “pin” / lock-to-app feature so casual taps cannot leave Chrome and open Settings or other apps. Labels vary by OEM/Android version:
+
+1. **Enable pinning**
+   - Settings → **Security** (or **Biometrics and security** / **Lock screen and security**) → **Screen pinning** / **앱 고정** / **화면 고정** → turn **ON**.
+   - On some Samsungs: Settings → **Security and privacy** → **More security settings** → **Pin windows**.
+   - Optionally require PIN/pattern/fingerprint **before unpinning** (recommended).
+2. **Pin the browser**
+   - Open the kiosk URL, sign in, start the display.
+   - Tap **Overview / Recents** (□ or the recent-apps gesture).
+   - On the browser card, tap the app icon or the pin / 고정 icon → **Pin** / **이 화면 고정**.
+3. **Unpin** (when you need to change settings)
+   - Usually hold **Back + Overview** together until the pin banner clears (older Android).
+   - Some devices: hold **Back** alone, or use the unpin button in the status bar, then enter the device PIN.
+   - Exact combo differs by phone; if stuck, search the model for “screen pinning” / “화면 고정 해제”.
+
+Pinning is **not** a substitute for the `kiosk` role — use both: role limits what the session can do in the app; pinning limits leaving the browser.
 
 ### Keep the screen awake (old phones)
 
@@ -180,19 +223,21 @@ Browsers differ; try in order:
 3. **Keep awake while charging** — many Android “Developer options” include *Stay awake* (screen never sleeps while charging). Enable it for the kiosk phone only.
 4. **Battery / power saving** — turn off adaptive battery / sleep optimization for the browser app so it is not killed in the background.
 5. **Brightness** — raise brightness so the QR scans reliably under factory lighting; plug into power.
-6. **Autolock** — disable lock screen PIN delay or set a long lock time if the phone must stay unlocked for the display (physical security of the entrance phone is on you).
-7. If the tab sleeps after a while, reopen `/admin/qr` and **Start kiosk display** again (admin session should still be valid).
+6. **Autolock** — with Screen pinning + PIN-to-unpin, the phone can stay on the kiosk UI without leaving a full admin session exposed.
+7. If the tab sleeps after a while, reopen `/admin/qr` and **Start kiosk display** again (kiosk session should still be valid).
 
-### Testing Phase 3
+### Testing Phase 3 + kiosk role
 
-1. Ensure Phase 2 migration is applied and **Main Factory** is seeded.
-2. Admin on desktop or phone → `/admin/qr` → **Start kiosk display**.
+1. Ensure Phase 2 + **kiosk role** migrations are applied and **Main Factory** is seeded.
+2. Sign in as **kiosk** on phone → `/admin/qr` → **Start kiosk display**.
 3. Confirm a large QR appears and the countdown ticks down / rotates.
-4. On an employee account (second browser/profile), either:
+4. Try navigating to `/admin` or `/app` as kiosk — should bounce back to `/admin/qr`.
+5. On an employee account (second browser/profile), either:
    - Scan the QR (or open the deep-link URL shown under mint preview), or
    - Paste the raw token on `/app` → **Clock in** / **Clock out**.
-5. Confirm CT success time and recent events.
-6. Wait for auto-rotate (or tap **Rotate now**); an old token should fail.
+6. Confirm CT success time and recent events.
+7. Wait for auto-rotate (or tap **Rotate now**); an old token should fail.
+8. Confirm **admin** and **employee** logins still reach `/admin` and `/app` as before.
 
 ---
 
@@ -213,10 +258,11 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 
 **Security notes**
 
-- RPCs: `mint_qr_token` (admin) and `clock_with_qr` (active authenticated user).
-- Validation is **sha256 hash compare** inside `SECURITY DEFINER` functions — employees never `SELECT` `qr_tokens`.
-- Raw token appears only in the mint response (and on the admin/kiosk screen until rotation).
+- RPCs: `mint_qr_token` (admin or kiosk) and `clock_with_qr` (active employee/admin; kiosk denied).
+- Validation is **sha256 hash compare** inside `SECURITY DEFINER` functions — employees/kiosk never `SELECT` `qr_tokens` directly.
+- Raw token appears only in the mint response (and on the kiosk screen until rotation).
 - QR image encodes the **deep link** (origin + token), not a permanent site secret.
+- Prefer a dedicated **kiosk** Auth user on the entrance phone + Android Screen pinning; do not leave a full admin session there.
 - No location / geolocation in MVP.
 
 ---
@@ -232,7 +278,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/live` | admin | Today (CT) live status by crew/slot |
 | `/admin/history` | admin | Attendance history filters |
 | `/admin/export` | admin | Period CSV export (hours + in/out) |
-| `/admin/qr` | admin | Fullscreen rotating QR kiosk + manual mint |
+| `/admin/qr` | admin **or kiosk** | Fullscreen rotating QR kiosk + manual mint; kiosk users land here only |
 | `/admin/schedule` | admin | 4-crew week grid; copy week; save & publish |
 
 ---
@@ -241,24 +287,24 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 
 | Table | Purpose |
 |-------|---------|
-| `profiles` | 1:1 with `auth.users`; `role` = `employee` \| `admin` |
+| `profiles` | 1:1 with `auth.users`; `role` = `employee` \| `admin` \| `kiosk` |
 | `crews` | Four crews (A–D) |
 | `crew_memberships` | Employee ↔ crew with validity dates |
 | `sites` | Factory/office sites (`radius_m` reserved for later soft geo) |
-| `qr_tokens` | Hashed short-TTL tokens (admin-only RLS) |
+| `qr_tokens` | Hashed short-TTL tokens (direct RLS admin-only; mint via RPC) |
 | `shift_assignments` | Crew × CT `work_date` × `day` \| `night` \| `off` |
 | `attendance_events` | Clock in/out events |
 
-**Phase 2 RPCs** (reused by Phase 3 kiosk)
+**QR RPCs** (Phase 2 + kiosk role update)
 
 | Function | Who | Behavior |
 |----------|-----|----------|
-| `mint_qr_token(site_id, ttl_seconds)` | admin | Expire prior valid tokens for site; insert new hash; return raw once |
-| `clock_with_qr(raw_token, event_type)` | active user | Hash-compare valid token; insert `attendance_events` (`method=qr`) |
+| `mint_qr_token(site_id, ttl_seconds)` | admin **or kiosk** | Expire prior valid tokens for site; insert new hash; return raw once |
+| `clock_with_qr(raw_token, event_type)` | active employee/admin (not kiosk) | Hash-compare valid token; insert `attendance_events` (`method=qr`) |
 
 Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
-RLS: employees see own attendance and read own crew schedule; admins manage all; employees never read `qr_tokens`.
+RLS: employees see own attendance and read own crew schedule; admins manage all; **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
 
 ---
 
@@ -290,5 +336,7 @@ supabase/seed.sql    Site + 4 crews
 2. **Clock** — QR token validate + employee scan (no geo) ✅  
 3. **QR kiosk display** — entrance phone fullscreen rotator ✅  
 4. **Schedule editor** — 4-crew day/night/off + employee week ✅  
-5. **Admin live/history/export (this PR)**  
-6. Polish / security pass  
+5. **Admin live/history/export** ✅  
+6. **Kiosk-only role** — entrance phone without full admin (this PR)  
+7. Polish / Cloudflare / location soft (later)  
+

@@ -1,17 +1,28 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { homePathForRole } from '../lib/roles'
 import type { UserRole } from '../types/database'
 
 interface ProtectedRouteProps {
   children: ReactNode
-  role?: UserRole
+  /** Single role or any of several (e.g. admin | kiosk for `/admin/qr`). */
+  role?: UserRole | UserRole[]
 }
 
 function loginPathWithReturn(pathname: string, search: string): string {
   const next = `${pathname}${search}`
   if (!next || next === '/' || next.startsWith('/login')) return '/login'
   return `/login?next=${encodeURIComponent(next)}`
+}
+
+function roleAllowed(
+  profileRole: UserRole,
+  required: UserRole | UserRole[] | undefined,
+): boolean {
+  if (!required) return true
+  if (Array.isArray(required)) return required.includes(profileRole)
+  return profileRole === required
 }
 
 export function ProtectedRoute({ children, role }: ProtectedRouteProps) {
@@ -60,10 +71,8 @@ export function ProtectedRoute({ children, role }: ProtectedRouteProps) {
     )
   }
 
-  if (role && profile.role !== role) {
-    return (
-      <Navigate to={profile.role === 'admin' ? '/admin' : '/app'} replace />
-    )
+  if (!roleAllowed(profile.role, role)) {
+    return <Navigate to={homePathForRole(profile.role)} replace />
   }
 
   return children
