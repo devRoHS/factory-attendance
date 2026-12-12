@@ -4,7 +4,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { LoginPage } from './pages/LoginPage'
 import { EmployeeHomePage } from './pages/EmployeeHomePage'
 import { AdminHomePage } from './pages/AdminHomePage'
-import { QrKioskStubPage } from './pages/QrKioskStubPage'
+import { QrKioskPage } from './pages/QrKioskPage'
 
 export default function App() {
   return (
@@ -32,7 +32,7 @@ export default function App() {
             path="/admin/qr"
             element={
               <ProtectedRoute role="admin">
-                <QrKioskStubPage />
+                <QrKioskPage />
               </ProtectedRoute>
             }
           />

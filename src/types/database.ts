@@ -73,5 +73,5 @@ export const SHIFT_HOURS = {
   night: { start: '18:00', end: '06:00' },
 } as const
 
-/** Default rotating QR TTL (seconds). Full kiosk auto-refresh is Phase 3. */
+/** Default rotating QR TTL (seconds) for kiosk auto-refresh. */
 export const DEFAULT_QR_TTL_SECONDS = 180

@@ -87,8 +87,8 @@ export function EmployeeHomePage() {
       <section className="panel panel-spaced">
         <h2>Clock in / out</h2>
         <p className="muted">
-          Scan or copy the token from the entrance phone, paste it here, then
-          choose Clock in or Clock out.
+          Scan the entrance QR (opens this page with the token) or paste the
+          raw token, then choose Clock in or Clock out.
         </p>
 
         <form className="stack" onSubmit={onSubmit}>

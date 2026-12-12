@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import type { UserRole } from '../types/database'
 
@@ -8,8 +8,15 @@ interface ProtectedRouteProps {
   role?: UserRole
 }
 
+function loginPathWithReturn(pathname: string, search: string): string {
+  const next = `${pathname}${search}`
+  if (!next || next === '/' || next.startsWith('/login')) return '/login'
+  return `/login?next=${encodeURIComponent(next)}`
+}
+
 export function ProtectedRoute({ children, role }: ProtectedRouteProps) {
   const { session, profile, loading, configured } = useAuth()
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -24,7 +31,12 @@ export function ProtectedRoute({ children, role }: ProtectedRouteProps) {
   }
 
   if (!session) {
-    return <Navigate to="/login" replace />
+    return (
+      <Navigate
+        to={loginPathWithReturn(location.pathname, location.search)}
+        replace
+      />
+    )
   }
 
   if (!profile) {

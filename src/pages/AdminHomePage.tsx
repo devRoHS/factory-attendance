@@ -15,11 +15,10 @@ export function AdminHomePage() {
           <strong>{APP_TIMEZONE}</strong>.
         </p>
         <nav className="admin-nav">
-          <Link to="/admin/qr">QR mint / kiosk (Phase 2)</Link>
+          <Link to="/admin/qr">QR kiosk / mint</Link>
         </nav>
         <ul className="placeholder-list">
-          <li>Mint / rotate short-TTL QR tokens — available on the QR page</li>
-          <li>Fullscreen rotating QR display — Phase 3</li>
+          <li>Fullscreen rotating QR for entrance phone — open QR kiosk</li>
           <li>Live status — Phase 5</li>
           <li>Schedule editor — Phase 4</li>
           <li>History / Excel export — Phase 5</li>
