@@ -360,7 +360,7 @@ wrangler.toml        Optional Pages CLI / project name (no secrets)
 Goal: phones and the entrance kiosk open a real **HTTPS** URL (not LAN/`localhost`).  
 This repo is already set up for Pages: build `npm run build`, output `dist`. SPA deep links work via Cloudflare’s built-in fallback (root `index.html` when there is no top-level `404.html`) — do **not** use `public/_redirects` with `/* /index.html 200` (Pages detects an infinite loop and ignores it). **Never commit** Supabase URL/keys to `wrangler.toml` or git.
 
-**Important (Vite + wrangler.toml):** this repo’s `wrangler.toml` sets `pages_build_output_dir`, so Cloudflare treats Wrangler as the Pages **source of truth**. Plain-text dashboard Variables often **do not** reach `vite build` (deploy log: `Build environment variables: (none found)`). Set `VITE_SUPABASE_*` as **encrypted Secrets** (or `wrangler pages secret put`) so they inject into the Git build. `npm run build` runs `scripts/ensure-vite-env.mjs`, which maps those process env vars into Vite and fails the Pages build if they are missing.
+**Important (Vite + wrangler.toml):** this repo’s `wrangler.toml` sets `pages_build_output_dir`, so Cloudflare treats Wrangler as the Pages **source of truth**. Plain-text dashboard Variables often **do not** reach `vite build` (deploy log: `Build environment variables: (none found)`). Set `VITE_SUPABASE_*` as **encrypted Secrets** (or `wrangler pages secret put`) so they inject into the Git build. `npm run build` runs `scripts/ensure-vite-env.mjs`, which maps those process env vars into Vite and **fails the production (`main`) Pages build** if they are missing (PR previews only warn).
 
 ### A. Create / link a Cloudflare account
 
@@ -447,6 +447,6 @@ Prefer the GitHub → Pages path above for day-to-day deploys.
 |------|---------|
 | (no `_redirects`) | Pages built-in SPA: unmatched paths → root `index.html` (no top-level `404.html`) |
 | `wrangler.toml` | Pages project name + `dist` output — **no real secrets**; comments document Secret inject |
-| `scripts/ensure-vite-env.mjs` | Maps `VITE_SUPABASE_*` from process.env → `.env.production` for Vite; fails on Pages if missing |
+| `scripts/ensure-vite-env.mjs` | Maps `VITE_SUPABASE_*` from process.env → `.env.production` for Vite; fails production Pages if missing |
 | `.env.example` | Env **names** only — real values go in Pages **Secrets** or local `.env.local` |
 
