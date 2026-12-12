@@ -1,0 +1,7 @@
+# Optional local/CLI helper for Cloudflare Pages.
+# Git-connected deploys use the dashboard build settings; this file does not
+# store secrets. Set VITE_SUPABASE_* in the Pages project Environment variables.
+
+name = "factory-attendance"
+compatibility_date = "2025-12-01"
+pages_build_output_dir = "dist"

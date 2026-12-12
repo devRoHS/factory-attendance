@@ -3,11 +3,11 @@
 Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
-**Hosting (later):** Cloudflare Pages
+**Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
 **Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as full admin.  
 **Session timeout:** admin and employee sessions idle out after **20 minutes** (header countdown + **Extend**). **Kiosk is excluded** (no countdown, no force sign-out).  
-**Still later:** polish / Cloudflare deploy, location soft.
+**Still later:** polish, location soft.
 
 ---
 
@@ -337,6 +337,8 @@ src/pages/QrKioskPage.tsx  entrance fullscreen rotator
 supabase/migrations  Schema + RLS + clock RPCs
 supabase/seed.sql    Site + 4 crews
 .env.example         Env var names only
+public/_redirects    Cloudflare Pages SPA fallback
+wrangler.toml        Optional Pages CLI / project name (no secrets)
 ```
 
 ---
@@ -348,6 +350,88 @@ supabase/seed.sql    Site + 4 crews
 3. **QR kiosk display** — entrance phone fullscreen rotator ✅  
 4. **Schedule editor** — 4-crew day/night/off + employee week ✅  
 5. **Admin live/history/export** ✅  
-6. **Kiosk-only role** — entrance phone without full admin (this PR)  
-7. Polish / Cloudflare / location soft (later)  
+6. **Kiosk-only role** — entrance phone without full admin ✅  
+7. **Cloudflare Pages** — HTTPS URL for phones/kiosk (this PR / dashboard)  
+8. Polish / location soft (later)  
+
+---
+
+## Deploy to Cloudflare Pages (HakSeung) — dashboard steps
+
+Goal: phones and the entrance kiosk open a real **HTTPS** URL (not LAN/`localhost`).  
+This repo is already set up for Pages: build `npm run build`, output `dist`, SPA fallback via `public/_redirects`. **Secrets stay in the Cloudflare dashboard** — never commit them.
+
+### A. Create / link a Cloudflare account
+
+1. Open [https://dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) (or sign in).
+2. Complete email verification if prompted.
+3. You do **not** need to move a custom domain yet; the free `*.pages.dev` URL is enough for the plant phones.
+
+### B. Connect GitHub → Pages project
+
+1. In the Cloudflare dashboard: **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+2. Authorize Cloudflare for GitHub (org/user that owns `devRoHS/factory-attendance`).
+3. Select repository **`devRoHS/factory-attendance`**.
+4. Configure build:
+
+   | Setting | Value |
+   |---------|--------|
+   | Project name | `factory-attendance` (or similar) |
+   | Production branch | `main` |
+   | Framework preset | Vite (or None) |
+   | Build command | `npm run build` |
+   | Build output directory | `dist` |
+   | Root directory | `/` (leave default) |
+
+5. Before first deploy, open **Environment variables (advanced)** / **Variables and Secrets** for **Production** (and Preview if you want PR previews):
+
+   | Name | Value | Notes |
+   |------|--------|--------|
+   | `VITE_SUPABASE_URL` | from Supabase → **Project Settings** → **API** → Project URL | same name as `.env.local` |
+   | `VITE_SUPABASE_ANON_KEY` | from Supabase → **Project Settings** → **API** → **anon** **public** key | never use `service_role` |
+
+6. Click **Save and Deploy**. Wait for the build to finish (green).
+7. Copy the production URL (e.g. `https://factory-attendance.pages.dev`).
+
+### C. Point Supabase Auth at the Pages URL
+
+After you have the Pages HTTPS URL:
+
+1. Supabase Dashboard → **Authentication** → **URL Configuration**.
+2. Set **Site URL** to your Pages URL (e.g. `https://factory-attendance.pages.dev`).
+3. Under **Redirect URLs**, add the same origin (and `http://localhost:5173/**` if you still develop locally).
+4. Save.
+
+Without this, login/session redirects can fail on the live site.
+
+### D. Smoke-test on a phone
+
+1. Open the Pages URL on a phone browser → `/login`.
+2. Sign in as admin → `/admin`; as kiosk → `/admin/qr`; as employee → `/app`.
+3. Hard-refresh or open a deep link like `/admin/qr` directly — it should load (SPA `_redirects`), not a Cloudflare 404.
+4. Entrance phone: bookmark the Pages URL (or `/admin/qr` after login) and use Screen pinning as in Phase 3.
+
+### E. Redeploy after push
+
+Every push to **`main`** triggers a new production build (Git integration).  
+After changing env vars: **Workers & Pages** → your project → **Settings** → **Environment variables** → edit → **Deployments** → **Retry deployment** (or push an empty commit / merge a PR) so the new `VITE_*` values are baked into the client bundle.
+
+### F. Optional: Wrangler CLI (only if you have a Cloudflare API token)
+
+In-repo `wrangler.toml` sets `pages_build_output_dir = "dist"`. Do **not** put tokens in git.
+
+```bash
+npm run build
+npx wrangler pages deploy dist --project-name=factory-attendance
+```
+
+Prefer the GitHub → Pages path above for day-to-day deploys.
+
+### Files that support this deploy
+
+| File | Purpose |
+|------|---------|
+| `public/_redirects` | SPA fallback: `/* → /index.html` (200) on Pages |
+| `wrangler.toml` | Optional Pages project name + `dist` output for CLI |
+| `.env.example` | Env **names** only — real values go in Pages dashboard |
 
