@@ -8,7 +8,11 @@
 -- 3. Promote yourself to admin (replace the UUID):
 --      update public.profiles set role = 'admin', full_name = 'Admin User'
 --      where id = '<your-auth-user-uuid>';
--- 4. This seed creates site + 4 crews only. Attach fake employees after you
+-- 4. Create a dedicated entrance kiosk Auth user, then:
+--      update public.profiles set role = 'kiosk', full_name = 'Entrance Kiosk'
+--      where id = '<kiosk-auth-user-uuid>';
+--    (Requires migration 20251212000004_kiosk_role.sql.)
+-- 5. This seed creates site + 4 crews only. Attach fake employees after you
 --    create placeholder auth users (e.g. employee-a1@example.com).
 
 -- Default site

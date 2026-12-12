@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
+import { useAuth } from '../contexts/AuthContext'
 import { listActiveSites, mintQrToken } from '../lib/clock'
 import {
   buildClockQrPayload,
   renderQrDataUrl,
   rotationLeadMs,
 } from '../lib/qr'
+import { isKioskRole } from '../lib/roles'
 import { formatChicagoDateTime, formatChicagoTime } from '../lib/time'
 import {
   DEFAULT_QR_TTL_SECONDS,
@@ -24,6 +26,9 @@ type WakeLockSentinelLike = {
  * Reuses Phase 2 mint_qr_token; employees paste or scan `/app?token=…`.
  */
 export function QrKioskPage() {
+  const { profile } = useAuth()
+  const kioskOnly = isKioskRole(profile?.role)
+
   const [sites, setSites] = useState<Site[]>([])
   const [sitesError, setSitesError] = useState<string | null>(null)
   const [siteId, setSiteId] = useState('')
@@ -331,7 +336,10 @@ export function QrKioskPage() {
   }
 
   return (
-    <AppShell title="QR kiosk" roleLabel="Admin · kiosk">
+    <AppShell
+      title="QR kiosk"
+      roleLabel={kioskOnly ? 'Kiosk' : 'Admin · kiosk'}
+    >
       <section className="panel panel-kiosk">
         <h2>Entrance phone kiosk</h2>
         <p>
@@ -339,16 +347,25 @@ export function QrKioskPage() {
           a deep link (<code>/app?token=…</code>) so employee camera apps can
           open the clock screen. Employees can still paste the raw token.
         </p>
-        <p className="muted">
-          Return to <Link to="/admin">admin home</Link>.
-        </p>
+        {kioskOnly ? (
+          <p className="muted">
+            This account can only run the kiosk. It cannot open admin live,
+            history, export, or schedule pages.
+          </p>
+        ) : (
+          <p className="muted">
+            Return to <Link to="/admin">admin home</Link>. Prefer a dedicated{' '}
+            <code>kiosk</code> Auth user on the entrance phone (see README).
+          </p>
+        )}
       </section>
 
       <section className="panel panel-spaced">
         <h2>Start display</h2>
         <p className="muted">
-          Signs this admin session into kiosk mode, mints a short-TTL token, and
-          remints before expiry. Leave the admin signed in on the entrance phone.
+          Enters kiosk mode, mints a short-TTL token, and remints before expiry.
+          Leave this {kioskOnly ? 'kiosk' : 'admin'} session signed in on the
+          entrance phone (use Screen pinning / 화면 고정 — see README).
         </p>
 
         {sitesError && (

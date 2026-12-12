@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { homePathForRole } from '../lib/roles'
+import type { UserRole } from '../types/database'
 
-/** Only allow same-origin relative paths (e.g. /app?token=…). */
-function safeNextPath(raw: string | null, role: 'admin' | 'employee'): string {
-  const fallback = role === 'admin' ? '/admin' : '/app'
+/** Only allow same-origin relative paths; clamp by role. */
+function safeNextPath(raw: string | null, role: UserRole): string {
+  const fallback = homePathForRole(role)
   if (!raw) return fallback
   let decoded = raw
   try {
@@ -15,6 +17,19 @@ function safeNextPath(raw: string | null, role: 'admin' | 'employee'): string {
   if (!decoded.startsWith('/') || decoded.startsWith('//') || decoded.startsWith('/login')) {
     return fallback
   }
+
+  if (role === 'kiosk') {
+    if (decoded === '/admin/qr' || decoded.startsWith('/admin/qr?')) return decoded
+    return '/admin/qr'
+  }
+
+  if (role === 'employee') {
+    if (decoded.startsWith('/admin')) return '/app'
+    return decoded
+  }
+
+  // admin
+  if (decoded.startsWith('/app')) return '/admin'
   return decoded
 }
 

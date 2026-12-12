@@ -44,7 +44,7 @@ export default function App() {
           <Route
             path="/admin/qr"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role={['admin', 'kiosk']}>
                 <QrKioskPage />
               </ProtectedRoute>
             }
