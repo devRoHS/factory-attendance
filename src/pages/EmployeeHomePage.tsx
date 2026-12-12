@@ -1,10 +1,73 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { APP_TIMEZONE, SHIFT_HOURS } from '../types/database'
+import { clockWithQr, listMyRecentEvents } from '../lib/clock'
+import { formatChicagoDateTime, formatChicagoTime } from '../lib/time'
+import { APP_TIMEZONE, SHIFT_HOURS, type AttendanceEvent, type AttendanceEventType, type ClockResult } from '../types/database'
 import { AppShell } from '../components/AppShell'
 
 export function EmployeeHomePage() {
   const { profile } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [token, setToken] = useState(() => searchParams.get('token')?.trim() ?? '')
+  const [events, setEvents] = useState<AttendanceEvent[]>([])
+  const [eventsError, setEventsError] = useState<string | null>(null)
+  const [eventsLoading, setEventsLoading] = useState(true)
+  const [submitting, setSubmitting] = useState<AttendanceEventType | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [lastResult, setLastResult] = useState<ClockResult | null>(null)
+
+  async function refreshEvents() {
+    const { data, error } = await listMyRecentEvents(12)
+    setEvents(data)
+    setEventsError(error)
+    setEventsLoading(false)
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    void listMyRecentEvents(12).then(({ data, error }) => {
+      if (cancelled) return
+      setEvents(data)
+      setEventsError(error)
+      setEventsLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    // Drop token from the URL so it is not left in history/share sheets.
+    // Token value is already seeded into state from the initial search params.
+    if (searchParams.has('token')) {
+      setSearchParams({}, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
+
+  async function onClock(eventType: AttendanceEventType) {
+    setActionError(null)
+    setLastResult(null)
+    const trimmed = token.trim()
+    if (!trimmed) {
+      setActionError('Enter or paste the QR token from the entrance display.')
+      return
+    }
+    setSubmitting(eventType)
+    const { data, error } = await clockWithQr(trimmed, eventType)
+    setSubmitting(null)
+    if (error) {
+      setActionError(error)
+      return
+    }
+    setLastResult(data)
+    setToken('')
+    void refreshEvents()
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+  }
 
   return (
     <AppShell title="My day" roleLabel="Employee">
@@ -15,19 +78,101 @@ export function EmployeeHomePage() {
           {SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}, Night{' '}
           {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end}.
         </p>
-        <p>
-          Today&apos;s crew and shift will appear here in a later phase. Clock-in
-          via rotating QR is Phase 2.
-        </p>
-        <ul className="placeholder-list">
-          <li>Today schedule (crew · day / night / off) — coming soon</li>
-          <li>QR clock in / out — coming soon</li>
-          <li>My recent attendance — coming soon</li>
-        </ul>
         <p className="muted">
-          <Link to="/login">Switch account</Link> is available after sign-out
-          from the header.
+          Today&apos;s crew and shift schedule land in a later phase. Clock with
+          the rotating entrance QR below (no location prompt).
         </p>
+      </section>
+
+      <section className="panel panel-spaced">
+        <h2>Clock in / out</h2>
+        <p className="muted">
+          Scan or copy the token from the entrance phone, paste it here, then
+          choose Clock in or Clock out.
+        </p>
+
+        <form className="stack" onSubmit={onSubmit}>
+          <label>
+            QR token
+            <input
+              type="text"
+              name="qr_token"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Paste token from entrance QR"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              disabled={submitting !== null}
+            />
+          </label>
+
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={submitting !== null}
+              onClick={() => void onClock('in')}
+            >
+              {submitting === 'in' ? 'Clocking in…' : 'Clock in'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={submitting !== null}
+              onClick={() => void onClock('out')}
+            >
+              {submitting === 'out' ? 'Clocking out…' : 'Clock out'}
+            </button>
+          </div>
+        </form>
+
+        {actionError && (
+          <p className="banner banner-error" role="alert">
+            {actionError}
+          </p>
+        )}
+
+        {lastResult && (
+          <div className="banner banner-success" role="status">
+            <p className="success-label">
+              Clocked {lastResult.event_type === 'in' ? 'in' : 'out'}
+            </p>
+            <p className="success-time">{formatChicagoTime(lastResult.recorded_at)}</p>
+            <p className="muted">
+              {lastResult.site_name} · {formatChicagoDateTime(lastResult.recorded_at)}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section className="panel panel-spaced">
+        <h2>My recent events</h2>
+        {eventsLoading && <p className="muted">Loading…</p>}
+        {eventsError && (
+          <p className="banner banner-error" role="alert">
+            {eventsError}
+          </p>
+        )}
+        {!eventsLoading && !eventsError && events.length === 0 && (
+          <p className="muted">No attendance events yet.</p>
+        )}
+        {events.length > 0 && (
+          <ul className="event-list">
+            {events.map((ev) => (
+              <li key={ev.id}>
+                <span className={`event-type event-${ev.event_type}`}>
+                  {ev.event_type === 'in' ? 'In' : 'Out'}
+                </span>
+                <span className="event-main">
+                  <strong>{formatChicagoDateTime(ev.recorded_at)}</strong>
+                  <span className="muted">
+                    {ev.site_name ?? 'Site'} · {ev.method}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </AppShell>
   )

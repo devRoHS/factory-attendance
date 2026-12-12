@@ -29,6 +29,42 @@ export interface Site {
   is_active: boolean
 }
 
+export interface AttendanceEvent {
+  id: string
+  employee_id: string
+  site_id: string
+  event_type: AttendanceEventType
+  recorded_at: string
+  method: AttendanceMethod
+  qr_token_id: string | null
+  user_agent: string | null
+  admin_note: string | null
+  created_at: string
+  /** Joined site name when selected with sites(name). */
+  site_name?: string
+}
+
+export interface MintQrResult {
+  token_id: string
+  site_id: string
+  site_name: string
+  raw_token: string
+  valid_from: string
+  valid_to: string
+  ttl_seconds: number
+}
+
+export interface ClockResult {
+  event_id: string
+  employee_id: string
+  site_id: string
+  site_name: string
+  event_type: AttendanceEventType
+  recorded_at: string
+  method: AttendanceMethod
+  qr_token_id: string
+}
+
 /** App timezone for business calendar and display (DST-aware). */
 export const APP_TIMEZONE = 'America/Chicago' as const
 
@@ -36,3 +72,6 @@ export const SHIFT_HOURS = {
   day: { start: '06:00', end: '18:00' },
   night: { start: '18:00', end: '06:00' },
 } as const
+
+/** Default rotating QR TTL (seconds). Full kiosk auto-refresh is Phase 3. */
+export const DEFAULT_QR_TTL_SECONDS = 180
