@@ -13,11 +13,12 @@
  * 1. Logs present/missing (length only — never values).
  * 2. Writes .env.production from process.env when values exist, so Vite's
  *    dotenv load path always picks them up.
- * 3. On CF_PAGES=1, exits non-zero if either var is missing (fail the deploy
- *    instead of shipping the "Supabase env vars are missing" UI).
+ * 3. On CF_PAGES=1 and CF_PAGES_BRANCH=main, exits non-zero if either var is
+ *    missing (fail production instead of shipping the missing-env UI).
+ *    Preview/PR branches only warn so checks can pass before Secrets exist.
  *
- * Local / CI without CF_PAGES: missing vars only warn so `npm run build` with
- * placeholders still passes.
+ * Local builds without CF_PAGES: missing vars only warn so `npm run build`
+ * with placeholders still passes.
  */
 
 import { writeFileSync } from 'node:fs'
@@ -25,6 +26,10 @@ import { resolve } from 'node:path'
 
 const KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']
 const onPages = process.env.CF_PAGES === '1'
+// Hard-fail only on the production branch so PR preview checks can stay green
+// before Secrets exist. Production must not ship a missing-env bundle.
+const productionBranch = process.env.CF_PAGES_BRANCH === 'main'
+const mustHaveEnv = onPages && productionBranch
 
 function isUsable(value) {
   if (value == null) return false
@@ -74,12 +79,13 @@ if (missing) {
     '(and the same for VITE_SUPABASE_ANON_KEY). Then Retry deployment. ' +
     'Plain dashboard Variables are unreliable when wrangler.toml is the Pages source of truth. See README.'
 
-  if (onPages) {
-    console.error(`[factory-attendance] Cloudflare Pages build is missing Vite env. ${hint}`)
+  if (mustHaveEnv) {
+    console.error(
+      `[factory-attendance] Cloudflare Pages production build is missing Vite env. ${hint}`,
+    )
     process.exit(1)
   }
 
-  console.warn(
-    `[factory-attendance] Vite env incomplete (ok for local placeholder builds). ${hint}`,
-  )
+  const where = onPages ? 'preview/PR Pages build' : 'local placeholder build'
+  console.warn(`[factory-attendance] Vite env incomplete (ok for ${where}). ${hint}`)
 }
