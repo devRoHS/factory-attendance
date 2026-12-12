@@ -217,6 +217,17 @@ button[type='submit']:disabled {
   align-items: center;
 }
 
+.session-remaining {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.session-remaining-warn {
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
 .pill {
   display: inline-block;
   font-size: 0.78rem;

@@ -5,7 +5,8 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting (later):** Cloudflare Pages
 
-**Kiosk role (this branch):** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as full admin.  
+**Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as full admin.  
+**Session timeout:** admin and employee sessions idle out after **20 minutes** (header countdown + **Extend**). **Kiosk is excluded** (no countdown, no force sign-out).  
 **Still later:** polish / Cloudflare deploy, location soft.
 
 ---
@@ -281,6 +282,15 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/qr` | admin **or kiosk** | Fullscreen rotating QR kiosk + manual mint; kiosk users land here only |
 | `/admin/schedule` | admin | 4-crew week grid; copy week; save & publish |
 
+### Client session timeout
+
+| Role | Behavior |
+|------|----------|
+| `admin` / `employee` | 20-minute client idle window; AppShell shows remaining time + **Extend** (resets window and calls `refreshSession`) |
+| `kiosk` | No timeout, no countdown, no force sign-out (entrance phone stays signed in) |
+
+This is an **app idle timer**, separate from Supabase JWT expiry. If JWTs expire sooner than 20 minutes in your project, raise **Authentication → Sessions / JWT expiry** in the Supabase Dashboard so the token outlives the idle window (or rely on Extend’s `refreshSession`).
+
 ---
 
 ## Database overview
@@ -317,6 +327,7 @@ src/lib/qr.ts        QR payload + data-URL render
 src/lib/schedule.ts  crews + shift_assignments helpers
 src/lib/attendance.ts live status, history, CSV export helpers
 src/lib/time.ts      America/Chicago calendar + display helpers
+src/lib/sessionTimeout.ts  20-minute idle constants (admin/employee; not kiosk)
 src/pages/AdminLivePage.tsx       today live status
 src/pages/AdminHistoryPage.tsx    filtered event history
 src/pages/AdminExportPage.tsx     CSV hours + in/out export
