@@ -5,8 +5,8 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting (later):** Cloudflare Pages
 
-**Phase 4 (this branch):** admin week schedule editor (`/admin/schedule`) + employee today/week views (`/app`, `/app/schedule`).  
-**Still later:** admin live/history/export, Cloudflare deploy, location soft.
+**Phase 5 (this branch):** admin live status, history filters, Excel-friendly CSV export.  
+**Still later:** polish / security pass, Cloudflare deploy, location soft.
 
 ---
 
@@ -56,7 +56,7 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251212000003_clock_qr_rpcs.sql` ← Phase 2 (mint + clock RPCs)
 3. Then run `supabase/seed.sql` (creates Main Factory site + Crew A–D; no real PII).
 
-**Phase 4 adds no new migration** — schedule tables + RLS shipped in Phase 1. If Phase 1–3 were already applied, you do not need to re-run SQL for Phase 4.
+**Phase 4–5 add no new migration** — schedule + attendance tables/RLS shipped in Phase 1; live/history/export use admin `SELECT` on those tables via the anon key (no service role in the frontend). If Phase 1–3 were already applied, you do not need new SQL for Phase 5.
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -104,6 +104,33 @@ values (
   (timezone('America/Chicago', now()))::date
 );
 ```
+
+---
+
+## Phase 5 — live status, history, CSV export
+
+Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some `attendance_events` (clock via Phase 2/3).
+
+### Live status
+
+1. Sign in as **admin** → **Live status** (`/admin/live`).
+2. Confirm today’s CT date and each active crew with today’s slot (Day / Night / Off / Not set).
+3. Members show **Clocked in** / **Not in** / **Clocked out** (or **Off** when the crew is Off) from events inside the slot window.
+4. Click **Refresh** after an employee clocks in/out on `/app`.
+
+### History
+
+1. Open **History** (`/admin/history`).
+2. Set **From / To** (CT calendar dates); optional employee, crew, site filters → **Search**.
+3. Confirm in/out rows list times in America/Chicago.
+
+### Excel / CSV export
+
+1. Open **Excel / CSV export** (`/admin/export`).
+2. Choose the same period/filters → **Preview** (hours summary + in/out pairs).
+3. **Download CSV** — UTF-8 with BOM; open in Excel. Open punches (in without out) show blank hours.
+
+Employees never see these admin routes (ProtectedRoute + RLS).
 
 ---
 
@@ -202,6 +229,9 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/app` | employee | Today crew + slot, clock in/out, recent events; `?token=` pre-fill |
 | `/app/schedule` | employee | Own crew week (Mon–Sun, CT) |
 | `/admin` | admin | Admin home |
+| `/admin/live` | admin | Today (CT) live status by crew/slot |
+| `/admin/history` | admin | Attendance history filters |
+| `/admin/export` | admin | Period CSV export (hours + in/out) |
 | `/admin/qr` | admin | Fullscreen rotating QR kiosk + manual mint |
 | `/admin/schedule` | admin | 4-crew week grid; copy week; save & publish |
 
@@ -239,7 +269,11 @@ src/                 React app
 src/lib/clock.ts     mint + clock RPC helpers
 src/lib/qr.ts        QR payload + data-URL render
 src/lib/schedule.ts  crews + shift_assignments helpers
+src/lib/attendance.ts live status, history, CSV export helpers
 src/lib/time.ts      America/Chicago calendar + display helpers
+src/pages/AdminLivePage.tsx       today live status
+src/pages/AdminHistoryPage.tsx    filtered event history
+src/pages/AdminExportPage.tsx     CSV hours + in/out export
 src/pages/AdminSchedulePage.tsx   admin week editor
 src/pages/EmployeeSchedulePage.tsx employee week view
 src/pages/QrKioskPage.tsx  entrance fullscreen rotator
@@ -255,6 +289,6 @@ supabase/seed.sql    Site + 4 crews
 1. **Foundation** — Auth, schema, RLS, login shells ✅  
 2. **Clock** — QR token validate + employee scan (no geo) ✅  
 3. **QR kiosk display** — entrance phone fullscreen rotator ✅  
-4. **Schedule editor (this PR)** — 4-crew day/night/off + employee week  
-5. Admin live/history/export  
+4. **Schedule editor** — 4-crew day/night/off + employee week ✅  
+5. **Admin live/history/export (this PR)**  
 6. Polish / security pass  

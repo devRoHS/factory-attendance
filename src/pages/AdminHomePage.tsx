@@ -15,14 +15,18 @@ export function AdminHomePage() {
           <strong>{APP_TIMEZONE}</strong>.
         </p>
         <nav className="admin-nav">
-          <Link to="/admin/qr">QR kiosk / mint</Link>
+          <Link to="/admin/live">Live status</Link>
+          <Link to="/admin/history">History</Link>
+          <Link to="/admin/export">Excel / CSV export</Link>
           <Link to="/admin/schedule">Schedule editor</Link>
+          <Link to="/admin/qr">QR kiosk / mint</Link>
         </nav>
         <ul className="placeholder-list">
-          <li>Fullscreen rotating QR for entrance phone — open QR kiosk</li>
+          <li>Live status — today (CT) by crew / day·night</li>
+          <li>History — filter employee, crew, site, date range</li>
+          <li>Export — period in/out + hours summary CSV</li>
           <li>Schedule editor — 4 crews × week day/night/off</li>
-          <li>Live status — Phase 5</li>
-          <li>History / Excel export — Phase 5</li>
+          <li>Fullscreen rotating QR for entrance phone</li>
         </ul>
         <p className="muted">
           Provision employee accounts in the Supabase Auth dashboard (no
