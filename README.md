@@ -337,7 +337,6 @@ src/pages/QrKioskPage.tsx  entrance fullscreen rotator
 supabase/migrations  Schema + RLS + clock RPCs
 supabase/seed.sql    Site + 4 crews
 .env.example         Env var names only
-public/_redirects    Cloudflare Pages SPA fallback
 wrangler.toml        Optional Pages CLI / project name (no secrets)
 ```
 
@@ -359,7 +358,7 @@ wrangler.toml        Optional Pages CLI / project name (no secrets)
 ## Deploy to Cloudflare Pages (HakSeung) — dashboard steps
 
 Goal: phones and the entrance kiosk open a real **HTTPS** URL (not LAN/`localhost`).  
-This repo is already set up for Pages: build `npm run build`, output `dist`, SPA fallback via `public/_redirects`. **Secrets stay in the Cloudflare dashboard** — never commit them.
+This repo is already set up for Pages: build `npm run build`, output `dist`. SPA deep links work via Cloudflare’s built-in fallback (root `index.html` when there is no top-level `404.html`) — do **not** use `public/_redirects` with `/* /index.html 200` (Pages detects an infinite loop and ignores it). **Secrets stay in the Cloudflare dashboard** — never commit them to `wrangler.toml` or git.
 
 ### A. Create / link a Cloudflare account
 
@@ -408,7 +407,7 @@ Without this, login/session redirects can fail on the live site.
 
 1. Open the Pages URL on a phone browser → `/login`.
 2. Sign in as admin → `/admin`; as kiosk → `/admin/qr`; as employee → `/app`.
-3. Hard-refresh or open a deep link like `/admin/qr` directly — it should load (SPA `_redirects`), not a Cloudflare 404.
+3. Hard-refresh or open a deep link like `/admin/qr` directly — it should load (Pages SPA fallback → `index.html`), not a Cloudflare 404.
 4. Entrance phone: bookmark the Pages URL (or `/admin/qr` after login) and use Screen pinning as in Phase 3.
 
 ### E. Redeploy after push
@@ -418,7 +417,9 @@ After changing env vars: **Workers & Pages** → your project → **Settings** �
 
 ### F. Optional: Wrangler CLI (only if you have a Cloudflare API token)
 
-In-repo `wrangler.toml` sets `pages_build_output_dir = "dist"`. Do **not** put tokens in git.
+In-repo `wrangler.toml` sets `pages_build_output_dir = "dist"`. Do **not** put tokens or `VITE_*` secrets in git / `[vars]`.
+
+Deploy logs may show **Build environment variables: (none found)**. That line means there are no wrangler `[vars]` in `wrangler.toml`. It does **not** mean the dashboard **Variables and Secrets** are missing — set `VITE_SUPABASE_*` there as in step B.5.
 
 ```bash
 npm run build
@@ -431,7 +432,7 @@ Prefer the GitHub → Pages path above for day-to-day deploys.
 
 | File | Purpose |
 |------|---------|
-| `public/_redirects` | SPA fallback: `/* → /index.html` (200) on Pages |
-| `wrangler.toml` | Optional Pages project name + `dist` output for CLI |
+| (no `_redirects`) | Pages built-in SPA: unmatched paths → root `index.html` (no top-level `404.html`) |
+| `wrangler.toml` | Optional Pages project name + `dist` output for CLI — **no secrets** |
 | `.env.example` | Env **names** only — real values go in Pages dashboard |
 
