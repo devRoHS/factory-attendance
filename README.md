@@ -5,8 +5,8 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting (later):** Cloudflare Pages
 
-**Phase 3 (this branch):** entrance-phone fullscreen rotating QR kiosk (`/admin/qr`), auto-remint via `mint_qr_token`, scan-friendly deep link QR, keep-awake tips.  
-**Still later:** schedule editor, admin export, Cloudflare deploy, location soft.
+**Phase 4 (this branch):** admin week schedule editor (`/admin/schedule`) + employee today/week views (`/app`, `/app/schedule`).  
+**Still later:** admin live/history/export, Cloudflare deploy, location soft.
 
 ---
 
@@ -51,14 +51,12 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
 
 1. Open **SQL Editor**.
 2. Paste and run, in order:
-   - `supabase/migrations/20251212000001_initial_schema.sql`
-   - `supabase/migrations/20251212000002_rls.sql`
+   - `supabase/migrations/20251212000001_initial_schema.sql` — includes `shift_assignments` (crew × CT `work_date` × day|night|off)
+   - `supabase/migrations/20251212000002_rls.sql` — admin write / employees read own crew’s assignments
    - `supabase/migrations/20251212000003_clock_qr_rpcs.sql` ← Phase 2 (mint + clock RPCs)
 3. Then run `supabase/seed.sql` (creates Main Factory site + Crew A–D; no real PII).
 
-Phase 3 adds **no new migration** — it reuses `mint_qr_token` / `clock_with_qr`.
-
-If Phase 1–2 were already applied, you do not need to re-run SQL for Phase 3.
+**Phase 4 adds no new migration** — schedule tables + RLS shipped in Phase 1. If Phase 1–3 were already applied, you do not need to re-run SQL for Phase 4.
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -95,6 +93,41 @@ where id = '<paste-auth-user-uuid-from-dashboard>';
 
 1. Add Auth users like `employee-a1@example.com` with metadata `{ "full_name": "Employee A1" }`.
 2. Attach them to crews with SQL (see comments in `supabase/seed.sql`).
+
+Example membership (replace the profile UUID):
+
+```sql
+insert into public.crew_memberships (crew_id, employee_id, valid_from)
+values (
+  '10000000-0000-4000-8000-000000000001', -- Crew A from seed
+  '<employee-profile-uuid>',
+  (timezone('America/Chicago', now()))::date
+);
+```
+
+---
+
+## Phase 4 — schedule editor & employee week
+
+### Admin week edit
+
+1. Ensure Phase 1 schema/RLS + seed (Crew A–D) are applied.
+2. Sign in as **admin** → **Schedule editor** (`/admin/schedule`).
+3. Use **Prev / This / Next week** (Mon–Sun, America/Chicago calendar dates).
+4. For each crew × date, choose **Day**, **Night**, **Off**, or leave **—** (unset).
+5. Optional: **Copy previous week** to paint the current grid from last week’s slots.
+6. Click **Save & publish** (upserts set cells; clears previously saved cells you set back to —).
+7. Confirm the unsaved pill clears and the success banner appears.
+
+### Employee today + week view
+
+1. Attach the employee to a crew (`crew_memberships` — see step 6 above).
+2. Sign in as that **employee** → `/app`.
+3. Confirm **Today** shows crew name + Day / Night / Off (or “Not set” if the admin has not painted today).
+4. Open **View my week** (`/app/schedule`) and walk Prev / This / Next week.
+5. Only the employee’s own crew assignments are visible (RLS).
+
+Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
 ---
 
@@ -166,9 +199,11 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | Path | Who | Notes |
 |------|-----|--------|
 | `/login` | anyone | Email/password; no signup UI; supports `?next=` return |
-| `/app` | employee | Clock in/out + recent own events; `?token=` pre-fill |
+| `/app` | employee | Today crew + slot, clock in/out, recent events; `?token=` pre-fill |
+| `/app/schedule` | employee | Own crew week (Mon–Sun, CT) |
 | `/admin` | admin | Admin home |
 | `/admin/qr` | admin | Fullscreen rotating QR kiosk + manual mint |
+| `/admin/schedule` | admin | 4-crew week grid; copy week; save & publish |
 
 ---
 
@@ -203,6 +238,10 @@ RLS: employees see own attendance and read own crew schedule; admins manage all;
 src/                 React app
 src/lib/clock.ts     mint + clock RPC helpers
 src/lib/qr.ts        QR payload + data-URL render
+src/lib/schedule.ts  crews + shift_assignments helpers
+src/lib/time.ts      America/Chicago calendar + display helpers
+src/pages/AdminSchedulePage.tsx   admin week editor
+src/pages/EmployeeSchedulePage.tsx employee week view
 src/pages/QrKioskPage.tsx  entrance fullscreen rotator
 supabase/migrations  Schema + RLS + clock RPCs
 supabase/seed.sql    Site + 4 crews
@@ -215,7 +254,7 @@ supabase/seed.sql    Site + 4 crews
 
 1. **Foundation** — Auth, schema, RLS, login shells ✅  
 2. **Clock** — QR token validate + employee scan (no geo) ✅  
-3. **QR kiosk display (this PR)** — entrance phone fullscreen rotator  
-4. Schedule editor — 4-crew day/night/off  
+3. **QR kiosk display** — entrance phone fullscreen rotator ✅  
+4. **Schedule editor (this PR)** — 4-crew day/night/off + employee week  
 5. Admin live/history/export  
 6. Polish / security pass  

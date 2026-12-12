@@ -1,9 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { clockWithQr, listMyRecentEvents } from '../lib/clock'
+import { getMyScheduleToday, slotHoursLabel, slotLabel } from '../lib/schedule'
 import { formatChicagoDateTime, formatChicagoTime } from '../lib/time'
-import { APP_TIMEZONE, SHIFT_HOURS, type AttendanceEvent, type AttendanceEventType, type ClockResult } from '../types/database'
+import {
+  APP_TIMEZONE,
+  SHIFT_HOURS,
+  type AttendanceEvent,
+  type AttendanceEventType,
+  type ClockResult,
+  type Crew,
+  type ShiftSlot,
+} from '../types/database'
 import { AppShell } from '../components/AppShell'
 
 export function EmployeeHomePage() {
@@ -16,6 +25,11 @@ export function EmployeeHomePage() {
   const [submitting, setSubmitting] = useState<AttendanceEventType | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [lastResult, setLastResult] = useState<ClockResult | null>(null)
+  const [todayCrew, setTodayCrew] = useState<Crew | null>(null)
+  const [todaySlot, setTodaySlot] = useState<ShiftSlot | null>(null)
+  const [todayDate, setTodayDate] = useState<string>('')
+  const [scheduleError, setScheduleError] = useState<string | null>(null)
+  const [scheduleLoading, setScheduleLoading] = useState(true)
 
   async function refreshEvents() {
     const { data, error } = await listMyRecentEvents(12)
@@ -31,6 +45,14 @@ export function EmployeeHomePage() {
       setEvents(data)
       setEventsError(error)
       setEventsLoading(false)
+    })
+    void getMyScheduleToday().then(({ data, error }) => {
+      if (cancelled) return
+      setTodayCrew(data.crew)
+      setTodaySlot(data.slot)
+      setTodayDate(data.workDate)
+      setScheduleError(error)
+      setScheduleLoading(false)
     })
     return () => {
       cancelled = true
@@ -78,10 +100,38 @@ export function EmployeeHomePage() {
           {SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}, Night{' '}
           {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end}.
         </p>
-        <p className="muted">
-          Today&apos;s crew and shift schedule land in a later phase. Clock with
-          the rotating entrance QR below (no location prompt).
-        </p>
+
+        {scheduleLoading && <p className="muted">Loading today&apos;s schedule…</p>}
+        {scheduleError && (
+          <p className="banner banner-error" role="alert">
+            {scheduleError}
+          </p>
+        )}
+        {!scheduleLoading && !scheduleError && (
+          <div className="today-schedule">
+            <p className="muted">Today (CT{todayDate ? ` · ${todayDate}` : ''})</p>
+            {todayCrew ? (
+              <>
+                <p className="today-crew">
+                  Crew <strong>{todayCrew.name}</strong>
+                </p>
+                <p className="today-slot">
+                  <span className={`slot-badge slot-${todaySlot ?? 'empty'}`}>
+                    {slotLabel(todaySlot)}
+                  </span>
+                  <span className="muted">{slotHoursLabel(todaySlot)}</span>
+                </p>
+              </>
+            ) : (
+              <p className="banner banner-warn">
+                No active crew membership. Ask an admin to assign you to a crew.
+              </p>
+            )}
+            <p className="admin-nav">
+              <Link to="/app/schedule">View my week</Link>
+            </p>
+          </div>
+        )}
       </section>
 
       <section className="panel panel-spaced">

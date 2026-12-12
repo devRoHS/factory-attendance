@@ -20,6 +20,15 @@ export interface Crew {
   is_active: boolean
 }
 
+export interface ShiftAssignment {
+  id: string
+  crew_id: string
+  work_date: string
+  slot: ShiftSlot
+  created_at: string
+  updated_at: string
+}
+
 export interface Site {
   id: string
   name: string
