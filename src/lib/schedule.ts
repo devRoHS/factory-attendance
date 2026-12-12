@@ -1,0 +1,259 @@
+import { supabase } from './supabase'
+import type { Crew, ShiftAssignment, ShiftSlot } from '../types/database'
+import { addDaysYmd, chicagoTodayYmd } from './time'
+
+export interface CrewMembershipRow {
+  id: string
+  crew_id: string
+  employee_id: string
+  valid_from: string
+  valid_to: string | null
+  crew?: Pick<Crew, 'id' | 'name' | 'sort_order'> | null
+}
+
+export interface MyScheduleToday {
+  crew: Crew | null
+  membership: CrewMembershipRow | null
+  workDate: string
+  slot: ShiftSlot | null
+  assignment: ShiftAssignment | null
+}
+
+export async function listActiveCrews(): Promise<{ data: Crew[]; error: string | null }> {
+  const { data, error } = await supabase
+    .from('crews')
+    .select('id, name, sort_order, is_active')
+    .eq('is_active', true)
+    .order('sort_order')
+    .order('name')
+
+  if (error) return { data: [], error: error.message }
+  return { data: (data ?? []) as Crew[], error: null }
+}
+
+export async function listShiftAssignmentsInRange(
+  fromYmd: string,
+  toYmd: string,
+  crewIds?: string[],
+): Promise<{ data: ShiftAssignment[]; error: string | null }> {
+  let query = supabase
+    .from('shift_assignments')
+    .select('id, crew_id, work_date, slot, created_at, updated_at')
+    .gte('work_date', fromYmd)
+    .lte('work_date', toYmd)
+    .order('work_date')
+
+  if (crewIds && crewIds.length > 0) {
+    query = query.in('crew_id', crewIds)
+  }
+
+  const { data, error } = await query
+  if (error) return { data: [], error: error.message }
+  return { data: (data ?? []) as ShiftAssignment[], error: null }
+}
+
+export type SlotDraft = ShiftSlot | null
+
+/** Upsert painted cells; delete cleared (null) cells for the given crew×dates. */
+export async function saveShiftAssignments(
+  rows: { crew_id: string; work_date: string; slot: SlotDraft }[],
+): Promise<{ error: string | null }> {
+  const toUpsert = rows.filter(
+    (r): r is { crew_id: string; work_date: string; slot: ShiftSlot } => r.slot !== null,
+  )
+  const toClear = rows.filter((r) => r.slot === null)
+
+  if (toUpsert.length > 0) {
+    const { error } = await supabase.from('shift_assignments').upsert(
+      toUpsert.map((r) => ({
+        crew_id: r.crew_id,
+        work_date: r.work_date,
+        slot: r.slot,
+      })),
+      { onConflict: 'crew_id,work_date' },
+    )
+    if (error) return { error: error.message }
+  }
+
+  for (const row of toClear) {
+    const { error } = await supabase
+      .from('shift_assignments')
+      .delete()
+      .eq('crew_id', row.crew_id)
+      .eq('work_date', row.work_date)
+    if (error) return { error: error.message }
+  }
+
+  return { error: null }
+}
+
+export async function getMyActiveMembership(
+  onYmd = chicagoTodayYmd(),
+): Promise<{ data: CrewMembershipRow | null; error: string | null }> {
+  const { data: userData, error: userError } = await supabase.auth.getUser()
+  if (userError) return { data: null, error: userError.message }
+  const uid = userData.user?.id
+  if (!uid) return { data: null, error: 'Not signed in.' }
+
+  const { data, error } = await supabase
+    .from('crew_memberships')
+    .select(
+      'id, crew_id, employee_id, valid_from, valid_to, crew:crews(id, name, sort_order, is_active)',
+    )
+    .eq('employee_id', uid)
+    .lte('valid_from', onYmd)
+    .or(`valid_to.is.null,valid_to.gte.${onYmd}`)
+    .order('valid_from', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) return { data: null, error: error.message }
+  if (!data) return { data: null, error: null }
+
+  const raw = data as unknown as CrewMembershipRow & {
+    crew: Crew | Crew[] | null
+  }
+  const crew = Array.isArray(raw.crew) ? raw.crew[0] ?? null : raw.crew
+
+  return {
+    data: {
+      id: raw.id,
+      crew_id: raw.crew_id,
+      employee_id: raw.employee_id,
+      valid_from: raw.valid_from,
+      valid_to: raw.valid_to,
+      crew: crew
+        ? { id: crew.id, name: crew.name, sort_order: crew.sort_order }
+        : null,
+    },
+    error: null,
+  }
+}
+
+export async function getMyScheduleToday(): Promise<{
+  data: MyScheduleToday
+  error: string | null
+}> {
+  const workDate = chicagoTodayYmd()
+  const { data: membership, error: memError } = await getMyActiveMembership(workDate)
+  if (memError) {
+    return {
+      data: { crew: null, membership: null, workDate, slot: null, assignment: null },
+      error: memError,
+    }
+  }
+
+  if (!membership) {
+    return {
+      data: { crew: null, membership: null, workDate, slot: null, assignment: null },
+      error: null,
+    }
+  }
+
+  const crew: Crew | null = membership.crew
+    ? {
+        id: membership.crew.id,
+        name: membership.crew.name,
+        sort_order: membership.crew.sort_order,
+        is_active: true,
+      }
+    : null
+
+  const { data: assignments, error: asgError } = await listShiftAssignmentsInRange(
+    workDate,
+    workDate,
+    [membership.crew_id],
+  )
+  if (asgError) {
+    return {
+      data: { crew, membership, workDate, slot: null, assignment: null },
+      error: asgError,
+    }
+  }
+
+  const assignment = assignments[0] ?? null
+  return {
+    data: {
+      crew,
+      membership,
+      workDate,
+      slot: assignment?.slot ?? null,
+      assignment,
+    },
+    error: null,
+  }
+}
+
+export async function getMyWeekSchedule(
+  mondayYmd: string,
+): Promise<{
+  data: {
+    membership: CrewMembershipRow | null
+    crew: Crew | null
+    assignments: ShiftAssignment[]
+  }
+  error: string | null
+}> {
+  const { data: membership, error: memError } = await getMyActiveMembership()
+  if (memError) {
+    return { data: { membership: null, crew: null, assignments: [] }, error: memError }
+  }
+  if (!membership) {
+    return { data: { membership: null, crew: null, assignments: [] }, error: null }
+  }
+
+  const sunday = addDaysYmd(mondayYmd, 6)
+
+  const { data: assignments, error } = await listShiftAssignmentsInRange(
+    mondayYmd,
+    sunday,
+    [membership.crew_id],
+  )
+  if (error) {
+    return {
+      data: {
+        membership,
+        crew: membership.crew
+          ? {
+              id: membership.crew.id,
+              name: membership.crew.name,
+              sort_order: membership.crew.sort_order,
+              is_active: true,
+            }
+          : null,
+        assignments: [],
+      },
+      error,
+    }
+  }
+
+  return {
+    data: {
+      membership,
+      crew: membership.crew
+        ? {
+            id: membership.crew.id,
+            name: membership.crew.name,
+            sort_order: membership.crew.sort_order,
+            is_active: true,
+          }
+        : null,
+      assignments,
+    },
+    error: null,
+  }
+}
+
+export function slotLabel(slot: ShiftSlot | null | undefined): string {
+  if (!slot) return 'Not set'
+  if (slot === 'day') return 'Day'
+  if (slot === 'night') return 'Night'
+  return 'Off'
+}
+
+export function slotHoursLabel(slot: ShiftSlot | null | undefined): string {
+  if (slot === 'day') return '06:00–18:00 CT'
+  if (slot === 'night') return '18:00–06:00 CT (+1 day)'
+  if (slot === 'off') return 'Off'
+  return 'No assignment yet'
+}

@@ -1,0 +1,313 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { AppShell } from '../components/AppShell'
+import {
+  listActiveCrews,
+  listShiftAssignmentsInRange,
+  saveShiftAssignments,
+  slotLabel,
+  type SlotDraft,
+} from '../lib/schedule'
+import {
+  addDaysYmd,
+  chicagoTodayYmd,
+  formatWeekRange,
+  formatYmdShort,
+  startOfWeekMonday,
+  weekDatesFromMonday,
+} from '../lib/time'
+import { APP_TIMEZONE, SHIFT_HOURS, type Crew, type ShiftSlot } from '../types/database'
+
+type GridState = Record<string, SlotDraft>
+
+function cellKey(crewId: string, workDate: string): string {
+  return `${crewId}|${workDate}`
+}
+
+const SLOT_OPTIONS: { value: '' | ShiftSlot; label: string }[] = [
+  { value: '', label: '—' },
+  { value: 'day', label: 'Day' },
+  { value: 'night', label: 'Night' },
+  { value: 'off', label: 'Off' },
+]
+
+export function AdminSchedulePage() {
+  const [crews, setCrews] = useState<Crew[]>([])
+  const [crewsReady, setCrewsReady] = useState(false)
+  const [weekStart, setWeekStart] = useState(() => startOfWeekMonday(chicagoTodayYmd()))
+  const [grid, setGrid] = useState<GridState>({})
+  const [baseline, setBaseline] = useState<GridState>({})
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
+
+  const dates = useMemo(() => weekDatesFromMonday(weekStart), [weekStart])
+  const today = chicagoTodayYmd()
+
+  const dirty = useMemo(() => {
+    const keys = new Set([...Object.keys(grid), ...Object.keys(baseline)])
+    for (const key of keys) {
+      if ((grid[key] ?? null) !== (baseline[key] ?? null)) return true
+    }
+    return false
+  }, [grid, baseline])
+
+  useEffect(() => {
+    let cancelled = false
+    void listActiveCrews().then(({ data, error: crewError }) => {
+      if (cancelled) return
+      if (crewError) {
+        setError(crewError)
+        setCrews([])
+        setCrewsReady(true)
+        setLoading(false)
+        return
+      }
+      setCrews(data)
+      setCrewsReady(true)
+      if (data.length === 0) setLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!crewsReady || crews.length === 0) return
+    let cancelled = false
+    const sunday = addDaysYmd(weekStart, 6)
+    void listShiftAssignmentsInRange(weekStart, sunday).then(({ data, error: loadError }) => {
+      if (cancelled) return
+      if (loadError) {
+        setError(loadError)
+        setGrid({})
+        setBaseline({})
+        setLoading(false)
+        return
+      }
+      const next: GridState = {}
+      for (const crew of crews) {
+        for (const d of weekDatesFromMonday(weekStart)) {
+          next[cellKey(crew.id, d)] = null
+        }
+      }
+      for (const row of data) {
+        next[cellKey(row.crew_id, row.work_date)] = row.slot
+      }
+      setGrid(next)
+      setBaseline({ ...next })
+      setError(null)
+      setStatus(null)
+      setLoading(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [crews, crewsReady, weekStart])
+
+  function changeWeek(nextMonday: string) {
+    if (nextMonday === weekStart) return
+    if (dirty) {
+      const ok = window.confirm('You have unsaved changes. Discard them and change week?')
+      if (!ok) return
+    }
+    setLoading(true)
+    setError(null)
+    setStatus(null)
+    setWeekStart(nextMonday)
+  }
+
+  function setCell(crewId: string, workDate: string, slot: SlotDraft) {
+    setGrid((prev) => ({ ...prev, [cellKey(crewId, workDate)]: slot }))
+    setStatus(null)
+  }
+
+  async function onCopyPrevWeek() {
+    if (crews.length === 0) return
+    const prevMonday = addDaysYmd(weekStart, -7)
+    const prevSunday = addDaysYmd(prevMonday, 6)
+    setError(null)
+    setStatus(null)
+    const { data, error: copyError } = await listShiftAssignmentsInRange(prevMonday, prevSunday)
+    if (copyError) {
+      setError(copyError)
+      return
+    }
+
+    setGrid((prev) => {
+      const next = { ...prev }
+      for (const crew of crews) {
+        for (let i = 0; i < 7; i++) {
+          next[cellKey(crew.id, dates[i])] = null
+        }
+      }
+      for (const row of data) {
+        const dayIndex = weekDatesFromMonday(prevMonday).indexOf(row.work_date)
+        if (dayIndex < 0) continue
+        next[cellKey(row.crew_id, dates[dayIndex])] = row.slot
+      }
+      return next
+    })
+    setStatus(`Copied slots from ${formatWeekRange(prevMonday)}. Save to publish.`)
+  }
+
+  async function onSave() {
+    if (crews.length === 0) return
+    setSaving(true)
+    setError(null)
+    setStatus(null)
+
+    const rows: { crew_id: string; work_date: string; slot: SlotDraft }[] = []
+    for (const crew of crews) {
+      for (const d of dates) {
+        const key = cellKey(crew.id, d)
+        rows.push({ crew_id: crew.id, work_date: d, slot: grid[key] ?? null })
+      }
+    }
+
+    const { error: saveError } = await saveShiftAssignments(rows)
+    setSaving(false)
+    if (saveError) {
+      setError(saveError)
+      return
+    }
+    setBaseline({ ...grid })
+    setStatus('Schedule saved and published for this week.')
+  }
+
+  return (
+    <AppShell title="Schedule" roleLabel="Admin">
+      <p className="back-link">
+        <Link to="/admin">← Admin home</Link>
+      </p>
+
+      <section className="panel">
+        <h2>Crew week editor</h2>
+        <p className="muted">
+          Paint each crew × date as Day ({SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}), Night (
+          {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end} +1 day), or Off. Calendar:{' '}
+          <strong>{APP_TIMEZONE}</strong>. No auto rotation — save publishes what you set.
+        </p>
+
+        <div className="schedule-toolbar">
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={loading || saving}
+              onClick={() => changeWeek(addDaysYmd(weekStart, -7))}
+            >
+              ← Prev week
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={loading || saving}
+              onClick={() => changeWeek(startOfWeekMonday(chicagoTodayYmd()))}
+            >
+              This week
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={loading || saving}
+              onClick={() => changeWeek(addDaysYmd(weekStart, 7))}
+            >
+              Next week →
+            </button>
+          </div>
+          <p className="schedule-week-label">
+            <strong>{formatWeekRange(weekStart)}</strong>
+            {dirty ? <span className="pill pill-warn">Unsaved</span> : null}
+          </p>
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={loading || saving || crews.length === 0}
+              onClick={() => void onCopyPrevWeek()}
+            >
+              Copy previous week
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={loading || saving || !dirty || crews.length === 0}
+              onClick={() => void onSave()}
+            >
+              {saving ? 'Saving…' : 'Save & publish'}
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <p className="banner banner-error" role="alert">
+            {error}
+          </p>
+        )}
+        {status && (
+          <p className="banner banner-success" role="status">
+            {status}
+          </p>
+        )}
+        {loading && <p className="muted">Loading week…</p>}
+        {!loading && crews.length === 0 && (
+          <p className="banner banner-warn">
+            No active crews. Run <code>supabase/seed.sql</code> (Crew A–D) in the SQL Editor.
+          </p>
+        )}
+
+        {!loading && crews.length > 0 && (
+          <div className="schedule-scroll">
+            <table className="schedule-grid">
+              <thead>
+                <tr>
+                  <th scope="col">Crew</th>
+                  {dates.map((d) => (
+                    <th key={d} scope="col" className={d === today ? 'is-today' : undefined}>
+                      <span className="schedule-day-name">{formatYmdShort(d)}</span>
+                      <span className="muted schedule-day-ymd">{d}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {crews.map((crew) => (
+                  <tr key={crew.id}>
+                    <th scope="row">{crew.name}</th>
+                    {dates.map((d) => {
+                      const key = cellKey(crew.id, d)
+                      const value = grid[key] ?? null
+                      return (
+                        <td key={key} className={d === today ? 'is-today' : undefined}>
+                          <select
+                            aria-label={`${crew.name} ${d}`}
+                            className={`slot-select slot-${value ?? 'empty'}`}
+                            value={value ?? ''}
+                            onChange={(e) => {
+                              const v = e.target.value as '' | ShiftSlot
+                              setCell(crew.id, d, v === '' ? null : v)
+                            }}
+                            disabled={saving}
+                          >
+                            {SLOT_OPTIONS.map((opt) => (
+                              <option key={opt.value || 'empty'} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="slot-hint muted">{slotLabel(value)}</span>
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </AppShell>
+  )
+}

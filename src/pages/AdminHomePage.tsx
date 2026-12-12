@@ -16,11 +16,12 @@ export function AdminHomePage() {
         </p>
         <nav className="admin-nav">
           <Link to="/admin/qr">QR kiosk / mint</Link>
+          <Link to="/admin/schedule">Schedule editor</Link>
         </nav>
         <ul className="placeholder-list">
           <li>Fullscreen rotating QR for entrance phone — open QR kiosk</li>
+          <li>Schedule editor — 4 crews × week day/night/off</li>
           <li>Live status — Phase 5</li>
-          <li>Schedule editor — Phase 4</li>
           <li>History / Excel export — Phase 5</li>
         </ul>
         <p className="muted">
