@@ -1,6 +1,16 @@
 # Optional local/CLI helper for Cloudflare Pages.
-# Git-connected deploys use the dashboard build settings; this file does not
-# store secrets. Set VITE_SUPABASE_* in the Pages project Environment variables.
+# Git-connected deploys use the dashboard build settings.
+#
+# Do NOT put secrets or VITE_* values here (no [vars] with credentials).
+# Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the Pages dashboard:
+#   Workers & Pages → project → Settings → Variables and Secrets
+# Deploy logs that say "Build environment variables: (none found)" refer to
+# wrangler [vars] in this file — not to dashboard Variables (those still apply).
+#
+# SPA deep links (/admin/qr, /app, …): Pages serves root index.html for any
+# path that is not a static asset when there is no top-level 404.html.
+# Do not add public/_redirects with `/* /index.html 200` — Pages rejects that
+# as an infinite loop and ignores the rule.
 
 name = "factory-attendance"
 compatibility_date = "2025-12-01"
