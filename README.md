@@ -1,12 +1,12 @@
 # Factory Attendance
 
-Phase 1 foundation for a small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
+Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting (later):** Cloudflare Pages
 
-Phase 1 includes: project scaffold, Supabase client, SQL schema + RLS, login, role-aware shells, seed notes.  
-**Out of scope here:** QR scan flow, schedule editor, admin export, Cloudflare deploy, location soft.
+**Phase 2 (this branch):** employee QR clock in/out, server-side hashed token validation (RPC), admin mint/rotate for testing, recent own events.  
+**Still later:** fullscreen kiosk rotator (Phase 3), schedule editor, admin export, Cloudflare deploy, location soft.
 
 ---
 
@@ -53,7 +53,10 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
 2. Paste and run, in order:
    - `supabase/migrations/20251212000001_initial_schema.sql`
    - `supabase/migrations/20251212000002_rls.sql`
+   - `supabase/migrations/20251212000003_clock_qr_rpcs.sql` ← **Phase 2**
 3. Then run `supabase/seed.sql` (creates Main Factory site + Crew A–D; no real PII).
+
+If Phase 1 was already applied, run only the Phase 2 migration file.
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -93,14 +96,38 @@ where id = '<paste-auth-user-uuid-from-dashboard>';
 
 ---
 
-## App routes (Phase 1)
+## Testing Phase 2 (QR clock)
+
+1. Apply migration `20251212000003_clock_qr_rpcs.sql` if you have not already.
+2. Ensure seed ran so **Main Factory** exists.
+3. Sign in as **admin** → **QR mint / kiosk** (`/admin/qr`).
+4. Choose the site, optional TTL (default 180s), click **Mint / rotate token**.
+5. **Copy** the raw token shown once (hash only is stored in DB).
+6. Sign out; sign in as an **employee**.
+7. On `/app`, paste the token → **Clock in** (or **Clock out**).
+8. Confirm the success time in **America/Chicago** and that **My recent events** lists the row.
+9. Re-mint to rotate; an old token should fail with “Invalid or expired token.”
+10. Repeating the same in/out within ~2 minutes is rejected (dedup).
+
+Optional deep link for employees: `/app?token=<raw>` pre-fills the field and strips the query from the URL.
+
+**Security notes**
+
+- RPCs: `mint_qr_token` (admin) and `clock_with_qr` (active authenticated user).
+- Validation is **sha256 hash compare** inside `SECURITY DEFINER` functions — employees never `SELECT` `qr_tokens`.
+- Raw token appears only in the mint response (and on the admin screen until you leave/refresh).
+- No location / geolocation in MVP.
+
+---
+
+## App routes
 
 | Path | Who | Notes |
 |------|-----|--------|
 | `/login` | anyone | Email/password; no signup UI |
-| `/app` | employee | Placeholder home |
-| `/admin` | admin | Placeholder admin home |
-| `/admin/qr` | admin | Stub kiosk route (real rotating QR in Phase 3) |
+| `/app` | employee | Clock in/out + recent own events |
+| `/admin` | admin | Admin home |
+| `/admin/qr` | admin | Mint/rotate token (fullscreen rotator = Phase 3) |
 
 ---
 
@@ -116,17 +143,25 @@ where id = '<paste-auth-user-uuid-from-dashboard>';
 | `shift_assignments` | Crew × CT `work_date` × `day` \| `night` \| `off` |
 | `attendance_events` | Clock in/out events |
 
+**Phase 2 RPCs**
+
+| Function | Who | Behavior |
+|----------|-----|----------|
+| `mint_qr_token(site_id, ttl_seconds)` | admin | Expire prior valid tokens for site; insert new hash; return raw once |
+| `clock_with_qr(raw_token, event_type)` | active user | Hash-compare valid token; insert `attendance_events` (`method=qr`) |
+
 Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
-RLS: employees see/update own attendance and read own crew schedule; admins manage all; employees never read `qr_tokens`.
+RLS: employees see own attendance and read own crew schedule; admins manage all; employees never read `qr_tokens`.
 
 ---
 
 ## Repo layout
 
 ```
-src/                 React app (auth shell)
-supabase/migrations  Schema + RLS
+src/                 React app (auth shell + Phase 2 clock UI)
+src/lib/clock.ts     mint + clock RPC helpers
+supabase/migrations  Schema + RLS + clock RPCs
 supabase/seed.sql    Site + 4 crews
 .env.example         Env var names only
 ```
@@ -135,8 +170,8 @@ supabase/seed.sql    Site + 4 crews
 
 ## Phase map
 
-1. **Foundation (this PR)** — Auth, schema, RLS, login shells  
-2. Clock — QR token validate + employee scan (no geo)  
+1. **Foundation** — Auth, schema, RLS, login shells ✅  
+2. **Clock (this PR)** — QR token validate + employee scan (no geo)  
 3. QR kiosk display — entrance phone fullscreen rotator  
 4. Schedule editor — 4-crew day/night/off  
 5. Admin live/history/export  
