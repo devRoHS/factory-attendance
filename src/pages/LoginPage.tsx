@@ -70,10 +70,11 @@ export function LoginPage() {
 
         {!configured && (
           <p className="banner banner-warn" role="status">
-            Supabase env vars are missing. Add{' '}
+            Supabase env vars are missing. Locally: add{' '}
             <code>VITE_SUPABASE_URL</code> and{' '}
-            <code>VITE_SUPABASE_ANON_KEY</code> to <code>.env.local</code> (see
-            README).
+            <code>VITE_SUPABASE_ANON_KEY</code> to <code>.env.local</code>. On
+            Cloudflare Pages: set them as encrypted Secrets (see README), then
+            retry the deployment.
           </p>
         )}
 

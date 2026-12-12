@@ -1,16 +1,33 @@
-# Optional local/CLI helper for Cloudflare Pages.
-# Git-connected deploys use the dashboard build settings.
-#
-# Do NOT put secrets or VITE_* values here (no [vars] with credentials).
-# Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the Pages dashboard:
-#   Workers & Pages → project → Settings → Variables and Secrets
-# Deploy logs that say "Build environment variables: (none found)" refer to
-# wrangler [vars] in this file — not to dashboard Variables (those still apply).
+# Cloudflare Pages project config (source of truth when this file is present).
 #
 # SPA deep links (/admin/qr, /app, …): Pages serves root index.html for any
 # path that is not a static asset when there is no top-level 404.html.
 # Do not add public/_redirects with `/* /index.html 200` — Pages rejects that
 # as an infinite loop and ignores the rule.
+#
+# --- VITE_SUPABASE_* (build-time, baked into the client bundle) ---
+# Do NOT put real URL/keys in this file or in git. Do NOT rely on plain-text
+# dashboard Variables: with pages_build_output_dir set, the deploy log often
+# shows `Build environment variables: (none found)` and those Variables never
+# reach `vite build`.
+#
+# HakSeung: set both as encrypted Secrets (Production), then Retry deploy:
+#   Workers & Pages → factory-attendance → Settings → Variables and Secrets
+#   → Add → type Secret / Encrypt:
+#     VITE_SUPABASE_URL
+#     VITE_SUPABASE_ANON_KEY
+# Or CLI (values prompted; not stored in git):
+#   npx wrangler pages secret put VITE_SUPABASE_URL --project-name=factory-attendance
+#   npx wrangler pages secret put VITE_SUPABASE_ANON_KEY --project-name=factory-attendance
+#
+# Secrets inject into the Git build's process.env (they do not appear in the
+# wrangler "[vars]" log line). `npm run build` runs scripts/ensure-vite-env.mjs
+# to map them into Vite's .env.production before bundling.
+#
+# Optional local-only plaintext (never commit real values):
+# [vars]
+# VITE_SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co"
+# VITE_SUPABASE_ANON_KEY = "YOUR_ANON_PUBLIC_KEY"
 
 name = "factory-attendance"
 compatibility_date = "2025-12-01"
