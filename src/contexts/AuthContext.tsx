@@ -9,6 +9,10 @@ import {
 } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import {
+  SESSION_IDLE_MS,
+  sessionTimeoutApplies,
+} from '../lib/sessionTimeout'
 import type { Profile } from '../types/database'
 
 interface AuthContextValue {
@@ -17,9 +21,16 @@ interface AuthContextValue {
   profile: Profile | null
   loading: boolean
   configured: boolean
+  /**
+   * Epoch ms when the client idle window ends.
+   * Null when unsigned-in or role is kiosk (no timeout).
+   */
+  sessionIdleDeadline: number | null
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
+  /** Reset the 20-minute idle window and refresh the Supabase session if possible. */
+  extendSession: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -42,6 +53,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [sessionIdleDeadline, setSessionIdleDeadline] = useState<number | null>(
+    null,
+  )
 
   const refreshProfile = useCallback(async () => {
     const userId = (await supabase.auth.getUser()).data.user?.id
@@ -88,15 +102,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Start / clear the client idle window when the signed-in subject changes.
+  // Kiosk is excluded entirely (no deadline → no force sign-out).
+  const idleSubjectKey =
+    session?.user?.id && sessionTimeoutApplies(profile?.role)
+      ? `${session.user.id}:${profile!.role}`
+      : null
+
+  useEffect(() => {
+    if (!idleSubjectKey) {
+      setSessionIdleDeadline(null)
+      return
+    }
+    setSessionIdleDeadline(Date.now() + SESSION_IDLE_MS)
+  }, [idleSubjectKey])
+
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     return { error: error?.message ?? null }
   }, [])
 
   const signOut = useCallback(async () => {
+    setSessionIdleDeadline(null)
     await supabase.auth.signOut()
     setProfile(null)
   }, [])
+
+  const extendSession = useCallback(async () => {
+    if (!sessionTimeoutApplies(profile?.role)) return
+    setSessionIdleDeadline(Date.now() + SESSION_IDLE_MS)
+    if (!isSupabaseConfigured) return
+    const { error } = await supabase.auth.refreshSession()
+    if (error) {
+      console.error('[auth] session refresh on extend failed', error.message)
+    }
+  }, [profile?.role])
+
+  // Force sign-out when the idle deadline passes (admin / employee only).
+  useEffect(() => {
+    if (sessionIdleDeadline == null) return
+
+    const check = () => {
+      if (Date.now() >= sessionIdleDeadline) {
+        void signOut()
+      }
+    }
+
+    check()
+    const id = window.setInterval(check, 1000)
+    return () => window.clearInterval(id)
+  }, [sessionIdleDeadline, signOut])
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -105,11 +160,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       configured: isSupabaseConfigured,
+      sessionIdleDeadline,
       signIn,
       signOut,
       refreshProfile,
+      extendSession,
     }),
-    [session, profile, loading, signIn, signOut, refreshProfile],
+    [
+      session,
+      profile,
+      loading,
+      sessionIdleDeadline,
+      signIn,
+      signOut,
+      refreshProfile,
+      extendSession,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
