@@ -358,7 +358,9 @@ wrangler.toml        Optional Pages CLI / project name (no secrets)
 ## Deploy to Cloudflare Pages (HakSeung) — dashboard steps
 
 Goal: phones and the entrance kiosk open a real **HTTPS** URL (not LAN/`localhost`).  
-This repo is already set up for Pages: build `npm run build`, output `dist`. SPA deep links work via Cloudflare’s built-in fallback (root `index.html` when there is no top-level `404.html`) — do **not** use `public/_redirects` with `/* /index.html 200` (Pages detects an infinite loop and ignores it). **Secrets stay in the Cloudflare dashboard** — never commit them to `wrangler.toml` or git.
+This repo is already set up for Pages: build `npm run build`, output `dist`. SPA deep links work via Cloudflare’s built-in fallback (root `index.html` when there is no top-level `404.html`) — do **not** use `public/_redirects` with `/* /index.html 200` (Pages detects an infinite loop and ignores it). **Never commit** Supabase URL/keys to `wrangler.toml` or git.
+
+**Important (Vite + wrangler.toml):** this repo’s `wrangler.toml` sets `pages_build_output_dir`, so Cloudflare treats Wrangler as the Pages **source of truth**. Plain-text dashboard Variables often **do not** reach `vite build` (deploy log: `Build environment variables: (none found)`). Set `VITE_SUPABASE_*` as **encrypted Secrets** (or `wrangler pages secret put`) so they inject into the Git build. `npm run build` runs `scripts/ensure-vite-env.mjs`, which maps those process env vars into Vite and **fails the production (`main`) Pages build** if they are missing (PR previews only warn).
 
 ### A. Create / link a Cloudflare account
 
@@ -382,15 +384,25 @@ This repo is already set up for Pages: build `npm run build`, output `dist`. SPA
    | Build output directory | `dist` |
    | Root directory | `/` (leave default) |
 
-5. Before first deploy, open **Environment variables (advanced)** / **Variables and Secrets** for **Production** (and Preview if you want PR previews):
+5. **Before first deploy (or to fix “Supabase env vars are missing” on the live site):** open **Settings → Variables and Secrets** for **Production**. Add these as **Secret** / **Encrypt** (not plain text Variable):
 
    | Name | Value | Notes |
    |------|--------|--------|
    | `VITE_SUPABASE_URL` | from Supabase → **Project Settings** → **API** → Project URL | same name as `.env.local` |
    | `VITE_SUPABASE_ANON_KEY` | from Supabase → **Project Settings** → **API** → **anon** **public** key | never use `service_role` |
 
-6. Click **Save and Deploy**. Wait for the build to finish (green).
-7. Copy the production URL (e.g. `https://factory-attendance.pages.dev`).
+   CLI alternative (prompts for the value; nothing committed):
+
+   ```bash
+   npx wrangler pages secret put VITE_SUPABASE_URL --project-name=factory-attendance
+   npx wrangler pages secret put VITE_SUPABASE_ANON_KEY --project-name=factory-attendance
+   ```
+
+   The anon key is a **public** browser key, but this repo still keeps real values out of git. Encrypting them as Secrets is what makes Cloudflare inject them into the wrangler-based Pages **build**.
+
+6. Click **Save and Deploy** (or **Deployments → … → Retry deployment** after changing Secrets). Wait for green.
+7. In the build log, confirm lines like `[factory-attendance] VITE_SUPABASE_URL: present (N chars)` (from `ensure-vite-env.mjs`). If you see `MISSING`, Secrets did not reach the build — re-check step 5 (Secret type, Production env) and retry with cache clear.
+8. Copy the production URL (e.g. `https://factory-attendance.pages.dev`).
 
 ### C. Point Supabase Auth at the Pages URL
 
@@ -409,17 +421,18 @@ Without this, login/session redirects can fail on the live site.
 2. Sign in as admin → `/admin`; as kiosk → `/admin/qr`; as employee → `/app`.
 3. Hard-refresh or open a deep link like `/admin/qr` directly — it should load (Pages SPA fallback → `index.html`), not a Cloudflare 404.
 4. Entrance phone: bookmark the Pages URL (or `/admin/qr` after login) and use Screen pinning as in Phase 3.
+5. `/login` must **not** show “Supabase env vars are missing” after a successful Secret bake.
 
-### E. Redeploy after push
+### E. Redeploy after push / env change
 
 Every push to **`main`** triggers a new production build (Git integration).  
-After changing env vars: **Workers & Pages** → your project → **Settings** → **Environment variables** → edit → **Deployments** → **Retry deployment** (or push an empty commit / merge a PR) so the new `VITE_*` values are baked into the client bundle.
+After changing Secrets: **Deployments → Retry deployment** (prefer **Clear cache and retry**). Vite bakes `VITE_*` at build time — a runtime-only change without rebuild will not update the live bundle.
 
 ### F. Optional: Wrangler CLI (only if you have a Cloudflare API token)
 
-In-repo `wrangler.toml` sets `pages_build_output_dir = "dist"`. Do **not** put tokens or `VITE_*` secrets in git / `[vars]`.
+In-repo `wrangler.toml` sets `pages_build_output_dir = "dist"`. Do **not** put real `VITE_*` values in git / committed `[vars]`.
 
-Deploy logs may show **Build environment variables: (none found)**. That line means there are no wrangler `[vars]` in `wrangler.toml`. It does **not** mean the dashboard **Variables and Secrets** are missing — set `VITE_SUPABASE_*` there as in step B.5.
+Deploy logs may show **Build environment variables: (none found)** next to `wrangler.toml`. That line only lists plaintext wrangler `[vars]`. It does **not** list Secrets — Secrets can still be present and are what Vite needs here. Prefer Secrets (step B.5) over committing `[vars]`.
 
 ```bash
 npm run build
@@ -433,6 +446,7 @@ Prefer the GitHub → Pages path above for day-to-day deploys.
 | File | Purpose |
 |------|---------|
 | (no `_redirects`) | Pages built-in SPA: unmatched paths → root `index.html` (no top-level `404.html`) |
-| `wrangler.toml` | Optional Pages project name + `dist` output for CLI — **no secrets** |
-| `.env.example` | Env **names** only — real values go in Pages dashboard |
+| `wrangler.toml` | Pages project name + `dist` output — **no real secrets**; comments document Secret inject |
+| `scripts/ensure-vite-env.mjs` | Maps `VITE_SUPABASE_*` from process.env → `.env.production` for Vite; fails production Pages if missing |
+| `.env.example` | Env **names** only — real values go in Pages **Secrets** or local `.env.local` |
 
