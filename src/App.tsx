@@ -6,6 +6,9 @@ import { EmployeeHomePage } from './pages/EmployeeHomePage'
 import { EmployeeSchedulePage } from './pages/EmployeeSchedulePage'
 import { AdminHomePage } from './pages/AdminHomePage'
 import { AdminSchedulePage } from './pages/AdminSchedulePage'
+import { AdminLivePage } from './pages/AdminLivePage'
+import { AdminHistoryPage } from './pages/AdminHistoryPage'
+import { AdminExportPage } from './pages/AdminExportPage'
 import { QrKioskPage } from './pages/QrKioskPage'
 
 export default function App() {
@@ -51,6 +54,30 @@ export default function App() {
             element={
               <ProtectedRoute role="admin">
                 <AdminSchedulePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/live"
+            element={
+              <ProtectedRoute role="admin">
+                <AdminLivePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/history"
+            element={
+              <ProtectedRoute role="admin">
+                <AdminHistoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/export"
+            element={
+              <ProtectedRoute role="admin">
+                <AdminExportPage />
               </ProtectedRoute>
             }
           />
