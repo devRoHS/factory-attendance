@@ -1,11 +1,15 @@
 import type { UserRole } from '../types/database'
 
-/** Client-side idle session length for admin and employee (not kiosk). */
+/** Client-side idle session length for admin only (not employee or kiosk). */
 export const SESSION_IDLE_MS = 20 * 60 * 1000
 
-/** Roles that get the idle timeout + countdown + force sign-out. */
+/**
+ * Roles that get the idle timeout + countdown + force sign-out.
+ * Employees keep a persisted Supabase session for QR-first daily use;
+ * kiosk stays always-on on the entrance phone.
+ */
 export function sessionTimeoutApplies(role: UserRole | null | undefined): boolean {
-  return role === 'admin' || role === 'employee'
+  return role === 'admin'
 }
 
 /** Format remaining idle time as m:ss (ceil to whole seconds). */

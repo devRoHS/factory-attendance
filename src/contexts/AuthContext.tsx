@@ -23,7 +23,7 @@ interface AuthContextValue {
   configured: boolean
   /**
    * Epoch ms when the client idle window ends.
-   * Null when unsigned-in or role is kiosk (no timeout).
+   * Null when unsigned-in or role is not admin (employee/kiosk have no idle timeout).
    */
   sessionIdleDeadline: number | null
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
@@ -74,13 +74,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let mounted = true
 
-    supabase.auth.getSession().then(async ({ data }) => {
+    // Restore persisted session from localStorage before any route decides to
+    // bounce to /login (critical for QR deep links like /app?token=…).
+    void supabase.auth.getSession().then(async ({ data }) => {
       if (!mounted) return
       setSession(data.session)
       if (data.session?.user) {
         setProfile(await fetchProfile(data.session.user.id))
+      } else {
+        setProfile(null)
       }
-      setLoading(false)
+      if (mounted) setLoading(false)
     })
 
     const {
@@ -103,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Start / clear the client idle window when the signed-in subject changes.
-  // Kiosk is excluded entirely (no deadline → no force sign-out).
+  // Only admin is timed out; employee + kiosk keep their persisted sessions.
   const idleSubjectKey =
     session?.user?.id && sessionTimeoutApplies(profile?.role)
       ? `${session.user.id}:${profile!.role}`
@@ -125,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     setSessionIdleDeadline(null)
     await supabase.auth.signOut()
+    setSession(null)
     setProfile(null)
   }, [])
 
@@ -138,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [profile?.role])
 
-  // Force sign-out when the idle deadline passes (admin / employee only).
+  // Force sign-out when the idle deadline passes (admin only).
   useEffect(() => {
     if (sessionIdleDeadline == null) return
 

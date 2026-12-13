@@ -6,7 +6,8 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
 **Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as full admin.  
-**Session timeout:** admin and employee sessions idle out after **20 minutes** (header countdown + **Extend**). **Kiosk is excluded** (no countdown, no force sign-out).  
+**Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **Sign out** clears the session.  
+**Admin session timeout:** admin idle out after **20 minutes** (header countdown + **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
 **Still later:** polish, location soft.
 
 ---
@@ -287,6 +288,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 
 | Path | Who | Notes |
 |------|-----|--------|
+| `/` | anyone | Restores session → role home, else `/login` |
 | `/login` | anyone | Email/password; no signup UI; supports `?next=` return |
 | `/app` | employee | Today crew + slot, clock in/out, recent events; `?token=` pre-fill |
 | `/app/schedule` | employee | Own crew week (Mon–Sun, CT) |
@@ -298,14 +300,21 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/schedule` | admin | 4-crew week grid; copy week; save & publish |
 | `/admin/crews` | admin | Assign / move employees between crews (effective today CT) |
 
+### Auth session persistence
+
+The browser Supabase client uses `persistSession: true` + `localStorage` + `autoRefreshToken: true`. Employees stay signed in across browser closes and phone restarts until they tap **Sign out** (or the refresh token is revoked / expires).
+
+`/` and protected routes (including QR deep links like `/app?token=…`) wait for session restore before redirecting to `/login`.
+
 ### Client session timeout
 
 | Role | Behavior |
 |------|----------|
-| `admin` / `employee` | 20-minute client idle window; AppShell shows remaining time + **Extend** (resets window and calls `refreshSession`) |
+| `admin` | 20-minute client idle window; AppShell shows remaining time + **Extend** (resets window and calls `refreshSession`) |
+| `employee` | No idle timeout — persisted session for QR-first daily clock-in/out |
 | `kiosk` | No timeout, no countdown, no force sign-out (entrance phone stays signed in) |
 
-This is an **app idle timer**, separate from Supabase JWT expiry. If JWTs expire sooner than 20 minutes in your project, raise **Authentication → Sessions / JWT expiry** in the Supabase Dashboard so the token outlives the idle window (or rely on Extend’s `refreshSession`).
+The admin idle timer is an **app idle timer**, separate from Supabase JWT expiry. If admin JWTs expire sooner than 20 minutes in your project, raise **Authentication → Sessions / JWT expiry** in the Supabase Dashboard (or rely on Extend’s `refreshSession`).
 
 ---
 
@@ -343,7 +352,7 @@ src/lib/qr.ts        QR payload + data-URL render
 src/lib/schedule.ts  crews + shift_assignments helpers
 src/lib/attendance.ts live status, history, CSV export helpers
 src/lib/time.ts      America/Chicago calendar + display helpers
-src/lib/sessionTimeout.ts  20-minute idle constants (admin/employee; not kiosk)
+src/lib/sessionTimeout.ts  20-minute idle constants (admin only; not employee/kiosk)
 src/pages/AdminLivePage.tsx       today live status
 src/pages/AdminHistoryPage.tsx    filtered event history
 src/pages/AdminExportPage.tsx     CSV hours + in/out export
