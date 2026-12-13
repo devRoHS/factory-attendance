@@ -11,6 +11,7 @@ import { AdminLivePage } from './pages/AdminLivePage'
 import { AdminHistoryPage } from './pages/AdminHistoryPage'
 import { AdminExportPage } from './pages/AdminExportPage'
 import { AdminCrewsPage } from './pages/AdminCrewsPage'
+import { AdminEmployeesPage } from './pages/AdminEmployeesPage'
 import { QrKioskPage } from './pages/QrKioskPage'
 
 export default function App() {
@@ -88,6 +89,14 @@ export default function App() {
             element={
               <ProtectedRoute role="admin">
                 <AdminCrewsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/employees"
+            element={
+              <ProtectedRoute role="admin">
+                <AdminEmployeesPage />
               </ProtectedRoute>
             }
           />

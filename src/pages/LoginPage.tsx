@@ -77,7 +77,8 @@ export function LoginPage() {
         <p className="brand">Factory Attendance</p>
         <h1>Sign in</h1>
         <p className="muted">
-          Accounts are created by an admin. There is no self-signup.
+          Accounts are created by an admin. There is no self-signup. Sign in
+          with the email your admin gave you.
         </p>
 
         {!configured && (
@@ -100,6 +101,7 @@ export function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               required
               disabled={!configured || submitting}
+              placeholder="you@example.com"
             />
           </label>
           <label>

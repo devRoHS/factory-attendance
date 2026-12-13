@@ -15,6 +15,7 @@ export function AdminHomePage() {
           <strong>{APP_TIMEZONE}</strong>.
         </p>
         <nav className="admin-nav">
+          <Link to="/admin/employees">Accounts</Link>
           <Link to="/admin/live">Live status</Link>
           <Link to="/admin/history">History</Link>
           <Link to="/admin/export">Excel / CSV export</Link>
@@ -23,6 +24,7 @@ export function AdminHomePage() {
           <Link to="/admin/qr">QR kiosk / mint</Link>
         </nav>
         <ul className="placeholder-list">
+          <li>Accounts — create employee or admin logins (not kiosk)</li>
           <li>Live status — today (CT) by crew / day·night</li>
           <li>History — filter employee, crew, site, date range</li>
           <li>Export — period in/out + hours summary CSV</li>
@@ -31,8 +33,9 @@ export function AdminHomePage() {
           <li>Fullscreen rotating QR for entrance phone</li>
         </ul>
         <p className="muted">
-          Provision employee accounts in the Supabase Auth dashboard (no
-          self-signup). See README.
+          Provision staff on <Link to="/admin/employees">Accounts</Link> (no
+          self-signup). Kiosk accounts stay in the Supabase Dashboard — see
+          README.
         </p>
       </section>
     </AppShell>

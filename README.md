@@ -8,6 +8,7 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as full admin.  
 **Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **Sign out** clears the session.  
 **Admin session timeout:** admin idle out after **20 minutes** (header countdown + **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
+**Account provisioning:** admin creates **employee** or **admin** logins on `/admin/employees` (full email typed by admin). Kiosk stays Dashboard-only.  
 **Still later:** polish, location soft.
 
 ---
@@ -57,9 +58,10 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251212000002_rls.sql` — admin write / employees read own crew’s assignments
    - `supabase/migrations/20251212000003_clock_qr_rpcs.sql` ← Phase 2 (mint + clock RPCs)
    - `supabase/migrations/20251212000004_kiosk_role.sql` ← **kiosk role** (enum + RLS + mint/clock RPC updates)
+   - `supabase/migrations/20251213000005_employee_directory.sql` ← **employee directory RPC** (admin list for `/admin/employees`)
 3. Then run `supabase/seed.sql` (creates Main Factory site + Crew A–D; no real PII).
 
-If Phase 1–3 were already applied, paste **only** `20251212000004_kiosk_role.sql` for this change. Phase 4–5 added no schema migrations.
+If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251213000005_employee_directory.sql` for employee provisioning).
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -111,10 +113,62 @@ where id = '<paste-kiosk-auth-user-uuid-from-dashboard>';
 ```
 
 4. On the entrance phone: sign in as that kiosk user → you land on `/admin/qr` only.
-5. Confirm the account **cannot** open `/admin`, `/admin/live`, `/admin/history`, `/admin/export`, `/admin/schedule`, `/admin/crews`, or `/app` (ProtectedRoute bounces back to `/admin/qr`).
+5. Confirm the account **cannot** open `/admin`, `/admin/live`, `/admin/history`, `/admin/export`, `/admin/schedule`, `/admin/crews`, `/admin/employees`, or `/app` (ProtectedRoute bounces back to `/admin/qr`).
 6. RLS: kiosk may call `mint_qr_token` and read active sites; it cannot read attendance history, edit schedules, manage crew membership, export, or manage users.
 
-### 7. Optional placeholder employees (no real PII)
+### 7. Deploy Edge Function: `create-account` (required for in-app provisioning)
+
+The browser must **never** receive the `service_role` key. Creating Auth users uses a Supabase Edge Function that checks the caller is an **admin**, then calls `auth.admin.createUser` with the service role.
+
+1. Install the [Supabase CLI](https://supabase.com/docs/guides/cli) and log in (`supabase login`).
+2. Link the project (once):
+
+   ```bash
+   supabase link --project-ref <YOUR_PROJECT_REF>
+   ```
+
+   Project ref is the subdomain of your Project URL (`https://<ref>.supabase.co`).
+
+3. Set Edge Function secrets (Dashboard → **Edge Functions** → **Secrets**, or CLI).  
+   Hosted functions usually already have these injected; set them explicitly if create fails with “misconfigured”:
+
+   | Secret | Value |
+   |--------|--------|
+   | `SUPABASE_URL` | Project URL (same as `VITE_SUPABASE_URL`) |
+   | `SUPABASE_ANON_KEY` | anon **public** key |
+   | `SUPABASE_SERVICE_ROLE_KEY` | **service_role** key (Dashboard → Project Settings → API) — never put this in Vite or Cloudflare |
+
+   CLI:
+
+   ```bash
+   supabase secrets set SUPABASE_URL="https://<ref>.supabase.co"
+   supabase secrets set SUPABASE_ANON_KEY="<anon-key>"
+   supabase secrets set SUPABASE_SERVICE_ROLE_KEY="<service-role-key>"
+   ```
+
+4. Deploy the function from the repo root:
+
+   ```bash
+   supabase functions deploy create-account --project-ref <YOUR_PROJECT_REF>
+   ```
+
+5. Apply SQL `supabase/migrations/20251213000005_employee_directory.sql` in the SQL Editor if you have not already (admin-only `list_staff_directory`).
+
+6. Confirm **Authentication → Providers** still has public sign-up **disabled**.
+
+### 8. Create employee or admin accounts in the app (preferred)
+
+1. Sign in as **admin** → **Accounts** (`/admin/employees`).
+2. Enter **display name**, full **email** (exactly what they will type at login), **temporary password**, and **role** (`employee` or `admin`).
+3. Optional **crew** appears only for **employee** (effective today, `America/Chicago`).
+4. Submit → copy the shown email + password once and share off-band.
+5. Login uses that email as entered — no short-ID mapping and no automatic domain.
+
+**Kiosk** accounts stay in the Supabase Auth dashboard (step 6). This form never creates `kiosk`.
+
+### 9. Optional placeholder employees via Dashboard (no real PII)
+
+Prefer step 8. If you still use the Dashboard:
 
 1. Add Auth users like `employee-a1@example.com` with metadata `{ "full_name": "Employee A1" }`.
 2. Attach them to crews in the app (**Admin → Crew membership**) or with SQL (see comments in `supabase/seed.sql`).
@@ -129,6 +183,19 @@ values (
   (timezone('America/Chicago', now()))::date
 );
 ```
+
+---
+
+## Account provisioning (employee + admin)
+
+| Piece | Details |
+|-------|---------|
+| Email | Admin types the full Auth email; nothing is appended |
+| Login UX | Email as provisioned (trimmed); no short-ID → domain mapping |
+| Create path | Edge Function `create-account` + admin JWT; service role only on the function |
+| Roles | `employee` \| `admin` from the UI; **not** `kiosk` |
+| Directory | RPC `list_staff_directory()` (admin); name, email, role, today’s crew |
+| Crew | Optional; only when role = employee |
 
 ---
 
@@ -293,6 +360,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/app` | employee | Today crew + slot, clock in/out, recent events; `?token=` pre-fill |
 | `/app/schedule` | employee | Own crew week (Mon–Sun, CT) |
 | `/admin` | admin | Admin home |
+| `/admin/employees` | admin | Create employee/admin accounts; staff directory |
 | `/admin/live` | admin | Today (CT) live status by crew/slot |
 | `/admin/history` | admin | Attendance history filters |
 | `/admin/export` | admin | Period CSV export (hours + in/out) |
@@ -351,15 +419,18 @@ src/lib/clock.ts     mint + clock RPC helpers
 src/lib/qr.ts        QR payload + data-URL render
 src/lib/schedule.ts  crews + shift_assignments helpers
 src/lib/attendance.ts live status, history, CSV export helpers
+src/lib/employees.ts  admin create-account invoke + staff directory RPC
 src/lib/time.ts      America/Chicago calendar + display helpers
 src/lib/sessionTimeout.ts  20-minute idle constants (admin only; not employee/kiosk)
+src/pages/AdminEmployeesPage.tsx  provision employee/admin + directory
 src/pages/AdminLivePage.tsx       today live status
 src/pages/AdminHistoryPage.tsx    filtered event history
 src/pages/AdminExportPage.tsx     CSV hours + in/out export
 src/pages/AdminSchedulePage.tsx   admin week editor
 src/pages/EmployeeSchedulePage.tsx employee week view
 src/pages/QrKioskPage.tsx  entrance fullscreen rotator
-supabase/migrations  Schema + RLS + clock RPCs
+supabase/migrations  Schema + RLS + clock RPCs + staff directory
+supabase/functions/create-account  Admin JWT → service-role createUser
 supabase/seed.sql    Site + 4 crews
 .env.example         Env var names only
 wrangler.toml        Optional Pages CLI / project name (no secrets)
@@ -375,8 +446,9 @@ wrangler.toml        Optional Pages CLI / project name (no secrets)
 4. **Schedule editor** — 4-crew day/night/off + employee week ✅  
 5. **Admin live/history/export** ✅  
 6. **Kiosk-only role** — entrance phone without full admin ✅  
-7. **Cloudflare Pages** — HTTPS URL for phones/kiosk (this PR / dashboard)  
-8. Polish / location soft (later)  
+7. **Cloudflare Pages** — HTTPS URL for phones/kiosk ✅  
+8. **Account provisioning** — `/admin/employees` + Edge Function (employee \| admin) ✅  
+9. Polish / location soft (later)  
 
 ---
 
