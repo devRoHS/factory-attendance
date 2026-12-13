@@ -41,7 +41,19 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  if (!loading && session && profile) {
+  // After session restore (or successful sign-in), skip the form and honor ?next=
+  // so QR deep links return to /app?token=… without asking for credentials again.
+  if (loading) {
+    return (
+      <main className="page page-login">
+        <div className="login-panel">
+          <p className="muted">Loading…</p>
+        </div>
+      </main>
+    )
+  }
+
+  if (session && profile) {
     return (
       <Navigate
         to={safeNextPath(searchParams.get('next'), profile.role)}

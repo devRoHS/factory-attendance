@@ -29,6 +29,8 @@ export function ProtectedRoute({ children, role }: ProtectedRouteProps) {
   const { session, profile, loading, configured } = useAuth()
   const location = useLocation()
 
+  // Wait for localStorage session restore before any login redirect so QR
+  // deep links (/app?token=…) do not bounce signed-in employees to /login.
   if (loading) {
     return (
       <main className="page">
