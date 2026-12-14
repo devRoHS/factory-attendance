@@ -1,0 +1,135 @@
+import { supabase } from './supabase'
+import { listActiveCrews } from './schedule'
+import type { UserRole } from '../types/database'
+
+export type ProvisionableRole = Extract<UserRole, 'employee' | 'admin'>
+
+export interface StaffDirectoryRow {
+  id: string
+  full_name: string
+  email: string
+  role: ProvisionableRole
+  is_active: boolean
+  crew_id: string | null
+  crew_name: string | null
+}
+
+export interface CreateAccountInput {
+  fullName: string
+  email: string
+  password: string
+  role: ProvisionableRole
+  crewId?: string | null
+}
+
+export interface CreateAccountResult {
+  user_id: string
+  full_name: string
+  email: string
+  temporary_password: string
+  crew_id: string | null
+  crew_name: string | null
+  role: ProvisionableRole
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function validateAccountEmail(raw: string): string | null {
+  const email = raw.trim()
+  if (!email) return 'Email is required.'
+  if (!EMAIL_PATTERN.test(email) || email.length > 254) {
+    return 'Enter a full email address (must include @).'
+  }
+  return null
+}
+
+export async function listStaffDirectory(): Promise<{
+  data: StaffDirectoryRow[]
+  error: string | null
+}> {
+  const { data, error } = await supabase.rpc('list_staff_directory')
+  if (error) return { data: [], error: error.message }
+
+  return {
+    data: (data ?? []) as StaffDirectoryRow[],
+    error: null,
+  }
+}
+
+export async function listCrewOptions(): Promise<{
+  data: { id: string; name: string }[]
+  error: string | null
+}> {
+  const { data, error } = await listActiveCrews()
+  if (error) return { data: [], error }
+  return {
+    data: data.map((c) => ({ id: c.id, name: c.name })),
+    error: null,
+  }
+}
+
+/**
+ * Calls the create-account Edge Function with the signed-in admin JWT.
+ * Service role never leaves the function.
+ */
+export async function createStaffAccount(
+  input: CreateAccountInput,
+): Promise<{ data: CreateAccountResult | null; error: string | null }> {
+  const fullName = input.fullName.trim()
+  if (!fullName) return { data: null, error: 'Display name is required.' }
+
+  if (input.role !== 'employee' && input.role !== 'admin') {
+    return { data: null, error: 'Role must be employee or admin.' }
+  }
+
+  const emailError = validateAccountEmail(input.email)
+  if (emailError) return { data: null, error: emailError }
+
+  const password = input.password
+  if (!password || password.length < 6) {
+    return {
+      data: null,
+      error: 'Temporary password must be at least 6 characters.',
+    }
+  }
+
+  const body: Record<string, string> = {
+    full_name: fullName,
+    email: input.email.trim(),
+    password,
+    role: input.role,
+  }
+  if (input.role === 'employee' && input.crewId) {
+    body.crew_id = input.crewId
+  }
+
+  const { data, error } = await supabase.functions.invoke('create-account', {
+    body,
+  })
+
+  if (error) {
+    const ctx = error as { context?: Response; message?: string }
+    if (ctx.context) {
+      try {
+        const payload = (await ctx.context.json()) as { error?: string }
+        if (payload?.error) return { data: null, error: payload.error }
+      } catch {
+        // fall through
+      }
+    }
+    return {
+      data: null,
+      error:
+        error.message ||
+        'Edge Function create-account failed. Deploy it and set secrets (see README).',
+    }
+  }
+
+  const payload = data as CreateAccountResult & { error?: string }
+  if (payload?.error) return { data: null, error: payload.error }
+  if (!payload?.user_id || !payload.email || !payload.role) {
+    return { data: null, error: 'Unexpected response from create-account.' }
+  }
+
+  return { data: payload, error: null }
+}
