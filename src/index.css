@@ -322,11 +322,79 @@ button[type='submit']:disabled {
   color: var(--muted);
 }
 
+.schedule-view-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+}
+
 .schedule-toolbar {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
   margin: 1rem 0;
+}
+
+.rotation-panel {
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-accent) 40%, white);
+}
+
+.rotation-panel h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.rotation-rule {
+  margin: 0 0 0.75rem;
+}
+
+.rotation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+}
+
+.rotation-controls .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 11rem;
+}
+
+.rotation-controls .field span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.rotation-controls input[type='date'],
+.rotation-controls select {
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+}
+
+.schedule-scroll-month {
+  max-height: min(70vh, 36rem);
+}
+
+.schedule-grid-month {
+  min-width: 1100px;
+  font-size: 0.85rem;
+}
+
+.schedule-grid-month .slot-select {
+  min-width: 4.25rem;
+  padding: 0.3rem 0.2rem;
+  font-size: 0.8rem;
 }
 
 .schedule-week-label {

@@ -258,15 +258,16 @@ Employees never see these admin routes (ProtectedRoute + RLS).
 
 ## Phase 4 — schedule editor & employee week
 
-### Admin week edit
+### Admin week / month edit + 3-day rotation
 
-1. Ensure Phase 1 schema/RLS + seed (Crew A–D) are applied.
-2. Sign in as **master** → **스케줄 편집** (`/admin/schedule`) to save; admin may view only.
-3. Use **Prev / This / Next week** (Mon–Sun, America/Chicago calendar dates).
-4. For each crew × date, choose **Day**, **Night**, **Off**, or leave **—** (unset).
-5. Optional: **Copy previous week** to paint the current grid from last week’s slots.
-6. Click **Save & publish** (upserts set cells; clears previously saved cells you set back to —).
-7. Confirm the unsaved pill clears and the success banner appears.
+1. Ensure Phase 1 schema/RLS + seed (Crew A–D) are applied. **No new migration** for rotation — same `shift_assignments` table.
+2. Sign in as **master** → **스케줄** (`/admin/schedule`) to save; admin may view only.
+3. Toggle **주간** (Mon–Sun) or **월간** (full CT calendar month). Navigate with Prev / This / Next.
+4. Optional — **3일 교대 패턴 적용**: pick **기준일** (day 1) and **시작 조쌍** (A·B first or C·D first), then **이 주간에 채우기** / **이 달에 채우기**.
+   - Days 1–3: A day / B night (C·D off); days 4–6: C day / D night (A·B off); repeats.
+5. Tweak any crew × date cell manually (**주간** / **야간** / **휴무** / **—**).
+6. Week view only: **이전 주 복사** paints the grid from last week’s slots.
+7. Click **저장 · 게시** (upserts set cells; clears cells set back to —).
 
 ### Employee today + week view
 
@@ -380,7 +381,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/history` | master **or admin** | Attendance history filters |
 | `/admin/export` | master **or admin** | Period CSV export (hours + in/out) |
 | `/admin/qr` | master, admin, **or kiosk** | Mint: master/kiosk only; admin view-only; kiosk lands here only |
-| `/admin/schedule` | master **or admin** | Week grid; save/copy = master only |
+| `/admin/schedule` | master **or admin** | Week/month grid + 3-day AB/CD rotation fill; save = master only |
 | `/admin/crews` | master **or admin** | Membership moves = master only |
 
 ### Auth session persistence
@@ -434,6 +435,7 @@ src/                 React app
 src/lib/clock.ts     mint + clock RPC helpers
 src/lib/qr.ts        QR payload + data-URL render
 src/lib/schedule.ts  crews + shift_assignments helpers
+src/lib/rotation.ts  3-day AB/CD shift pattern generator (admin schedule fill)
 src/lib/attendance.ts live status, history, CSV export helpers
 src/lib/employees.ts  admin create-account invoke + staff directory RPC
 src/lib/time.ts      America/Chicago calendar + display helpers
