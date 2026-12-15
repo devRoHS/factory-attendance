@@ -7,6 +7,7 @@ import {
   type HoursPairRow,
   type HoursSummaryRow,
 } from '../lib/attendance'
+import { buildAttendanceXlsx, downloadBlob } from '../lib/exportWorkbook'
 import { listActiveCrews } from '../lib/schedule'
 import { listActiveSites } from '../lib/clock'
 import {
@@ -117,14 +118,38 @@ export function AdminExportPage() {
     )
   }
 
-  function onDownload() {
+  function onDownloadCsv() {
     if (!csv) {
-      setError('Preview first, then download.')
+      setError('먼저 미리보기를 실행하세요.')
       return
     }
     const filename = `attendance_${fromYmd}_${toYmd}.csv`
     downloadTextFile(filename, csv)
-    setStatus(`${filename} 다운로드 완료 (UTF-8 CSV · 엑셀에서 열 수 있음).`)
+    setStatus(`${filename} 다운로드 완료 (UTF-8 CSV).`)
+  }
+
+  async function onDownloadExcel() {
+    if (!csv) {
+      setError('먼저 미리보기를 실행하세요.')
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const blob = await buildAttendanceXlsx({
+        fromYmd,
+        toYmd,
+        pairs,
+        summary,
+      })
+      const filename = `attendance_${fromYmd}_${toYmd}.xlsx`
+      downloadBlob(filename, blob)
+      setStatus(`${filename} 다운로드 완료 (HYUNDAI MOVEX 스타일 엑셀).`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '엑셀 파일 생성에 실패했습니다.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -224,7 +249,15 @@ export function AdminExportPage() {
               type="button"
               className="btn-primary"
               disabled={loading || !csv}
-              onClick={onDownload}
+              onClick={() => void onDownloadExcel()}
+            >
+              엑셀 다운로드
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={loading || !csv}
+              onClick={onDownloadCsv}
             >
               CSV 다운로드
             </button>
@@ -284,7 +317,7 @@ export function AdminExportPage() {
                     <th scope="col">출근 (CT)</th>
                     <th scope="col">퇴근 (CT)</th>
                     <th scope="col">시간</th>
-                    <th scope="col">미퇴근</th>
+                    <th scope="col">지각</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -301,7 +334,7 @@ export function AdminExportPage() {
                         )}
                       </td>
                       <td>{p.hours == null ? <span className="muted">—</span> : p.hours}</td>
-                      <td>{p.open ? '예' : '아니오'}</td>
+                      <td>{p.late ? '예' : '아니오'}</td>
                     </tr>
                   ))}
                 </tbody>
