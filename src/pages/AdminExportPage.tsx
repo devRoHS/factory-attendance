@@ -9,8 +9,22 @@ import {
 } from '../lib/attendance'
 import { listActiveCrews } from '../lib/schedule'
 import { listActiveSites } from '../lib/clock'
-import { addDaysYmd, chicagoTodayYmd, formatChicagoDateTime } from '../lib/time'
+import {
+  addDaysYmd,
+  addMonthsYmd,
+  chicagoTodayYmd,
+  endOfMonthYmd,
+  formatChicagoDateTime,
+  startOfMonthYmd,
+} from '../lib/time'
 import { APP_TIMEZONE, type Crew, type Site } from '../types/database'
+
+type MonthPreset = 'prev' | 'current' | 'next'
+
+function chicagoMonthRange(offsetMonths: number): { fromYmd: string; toYmd: string } {
+  const monthStart = addMonthsYmd(startOfMonthYmd(chicagoTodayYmd()), offsetMonths)
+  return { fromYmd: monthStart, toYmd: endOfMonthYmd(monthStart) }
+}
 
 export function AdminExportPage() {
   const today = chicagoTodayYmd()
@@ -30,6 +44,25 @@ export function AdminExportPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
+
+  const activeMonthPreset: MonthPreset | null = (() => {
+    const prev = chicagoMonthRange(-1)
+    const current = chicagoMonthRange(0)
+    const next = chicagoMonthRange(1)
+    if (fromYmd === prev.fromYmd && toYmd === prev.toYmd) return 'prev'
+    if (fromYmd === current.fromYmd && toYmd === current.toYmd) return 'current'
+    if (fromYmd === next.fromYmd && toYmd === next.toYmd) return 'next'
+    return null
+  })()
+
+  function applyMonthPreset(preset: MonthPreset) {
+    const offset = preset === 'prev' ? -1 : preset === 'next' ? 1 : 0
+    const range = chicagoMonthRange(offset)
+    setFromYmd(range.fromYmd)
+    setToYmd(range.toYmd)
+    setError(null)
+    setStatus(null)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -105,13 +138,55 @@ export function AdminExportPage() {
         </p>
 
         <form className="filter-grid" onSubmit={(e) => void onPreview(e)}>
+          <div className="filter-month-presets">
+            <span className="filter-month-presets-label">월 빠른 선택</span>
+            <div className="btn-row" role="group" aria-label="월 빠른 선택">
+              <button
+                type="button"
+                className={
+                  activeMonthPreset === 'prev' ? 'btn-primary' : 'btn-secondary'
+                }
+                onClick={() => applyMonthPreset('prev')}
+              >
+                이전달
+              </button>
+              <button
+                type="button"
+                className={
+                  activeMonthPreset === 'current' ? 'btn-primary' : 'btn-secondary'
+                }
+                onClick={() => applyMonthPreset('current')}
+              >
+                이번달
+              </button>
+              <button
+                type="button"
+                className={
+                  activeMonthPreset === 'next' ? 'btn-primary' : 'btn-secondary'
+                }
+                onClick={() => applyMonthPreset('next')}
+              >
+                다음달
+              </button>
+            </div>
+          </div>
           <label>
             시작 (CT)
-            <input type="date" value={fromYmd} onChange={(e) => setFromYmd(e.target.value)} required />
+            <input
+              type="date"
+              value={fromYmd}
+              onChange={(e) => setFromYmd(e.target.value)}
+              required
+            />
           </label>
           <label>
             종료 (CT)
-            <input type="date" value={toYmd} onChange={(e) => setToYmd(e.target.value)} required />
+            <input
+              type="date"
+              value={toYmd}
+              onChange={(e) => setToYmd(e.target.value)}
+              required
+            />
           </label>
           <label>
             직원
