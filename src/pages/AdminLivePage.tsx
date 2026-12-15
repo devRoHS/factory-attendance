@@ -316,9 +316,6 @@ export function AdminLivePage() {
             <h2 id="desk-punch-heading">데스크 출퇴근</h2>
             <p className="muted">
               표에서 여러 명을 선택하거나 아래에서 추가한 뒤 출근·퇴근을 기록합니다.
-              이미 같은 날(또는 야간 교대)에 출근·퇴근이 있으면 같은 버튼을 다시 눌러
-              그 기록만 수정합니다. 다른 날짜를 고치려면 기록 시각을 그날을 맞춘 뒤
-              출근·퇴근 — 오늘 실시간 출근은 바뀌지 않습니다.
             </p>
 
             <div className="filter-grid desk-punch-grid">

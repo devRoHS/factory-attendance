@@ -245,7 +245,7 @@ This page edits **who is on which crew**. The schedule editor (`/admin/schedule`
 
 ---
 
-## Phase 5 — live status, history, CSV export
+## Phase 5 — live status, history, Excel export
 
 Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some `attendance_events` (clock via Phase 2/3).
 
@@ -269,13 +269,12 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 2. Set **From / To** (CT calendar dates); optional employee, crew, site filters → **Search**.
 3. Confirm in/out rows list times in America/Chicago.
 
-### Excel / CSV export
+### Excel export
 
-1. Open **Excel / CSV export** (`/admin/export`).
-2. Choose the same period/filters → **Preview** (hours summary + in/out pairs).
+1. Open **엑셀 내보내기** (`/admin/export`).
+2. Choose the same period/filters → **미리보기** (hours summary + in/out pairs).
 3. Hours summary includes **지각횟수** (late count): clock-in more than 10 minutes after the assigned shift start (Day 06:00 / Night 18:00 CT).
-4. **엑셀 다운로드** — branded `.xlsx` (HYUNDAI MOVEX logo, blue header row, borders, zebra rows, frozen header). Sheets: Hours summary + In/out detail.
-5. **CSV 다운로드** — plain UTF-8 with BOM (same data, no styling). Open punches (in without out) show blank hours in the detail section.
+4. **엑셀 다운로드** — branded `.xlsx` (HYUNDAI MOVEX logo, blue header row, Korean column titles, borders, zebra rows, frozen header). Sheets: **시간 요약** + **출퇴근 상세**. Open punches (in without out) show blank hours in the detail section.
 
 Employees never see these admin routes (ProtectedRoute + RLS).
 
@@ -408,7 +407,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/employees` | **master only** | 계정 tab; create employee/admin + KR\|EN locale; admin redirected away |
 | `/admin/live` | master **or admin** | Today (CT) live status by crew/slot |
 | `/admin/history` | master **or admin** | Attendance history filters |
-| `/admin/export` | master **or admin** | Period Excel (.xlsx) + CSV export (hours + in/out) |
+| `/admin/export` | master **or admin** | Period Excel (.xlsx) export (hours + in/out) |
 | `/admin/qr` | master, admin, **or kiosk** | Mint: master/kiosk only; admin view-only; kiosk lands here only |
 | `/admin/schedule` | master **or admin** | Week/month (+ calendar layout) + clear / push / AB·CD fill; save = master only |
 | `/admin/crews` | master **or admin** | Membership moves = master only |
@@ -467,15 +466,15 @@ src/lib/clock.ts     mint + clock RPC helpers
 src/lib/qr.ts        QR payload + data-URL render
 src/lib/schedule.ts  crews + shift_assignments helpers
 src/lib/rotation.ts  3-day AB/CD shift pattern generator (admin schedule fill)
-src/lib/attendance.ts live status, history, CSV export helpers
-src/lib/exportWorkbook.ts     branded .xlsx export (ExcelJS + MOVEX CI)
+src/lib/attendance.ts live status, history, export helpers
+src/lib/exportWorkbook.ts     branded .xlsx export (ExcelJS + MOVEX CI, Korean headers)
 src/lib/employees.ts  admin create-account invoke + staff directory RPC
 src/lib/time.ts      America/Chicago calendar + display helpers
 src/lib/sessionTimeout.ts  20-minute idle constants (master + admin; not employee/kiosk)
 src/pages/AdminEmployeesPage.tsx  provision employee/admin + directory
 src/pages/AdminLivePage.tsx       today live status
 src/pages/AdminHistoryPage.tsx    filtered event history
-src/pages/AdminExportPage.tsx     Excel + CSV hours + in/out export
+src/pages/AdminExportPage.tsx     Excel hours + in/out export
 src/pages/AdminSchedulePage.tsx   admin week editor
 src/pages/EmployeeSchedulePage.tsx employee week view
 src/pages/QrKioskPage.tsx  entrance fullscreen rotator
