@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { AdminShell } from '../components/AdminShell'
 import {
   listActiveEmployees,
@@ -9,7 +8,7 @@ import {
 import { listActiveCrews } from '../lib/schedule'
 import { listActiveSites } from '../lib/clock'
 import { addDaysYmd, chicagoTodayYmd, formatChicagoDateTime } from '../lib/time'
-import { APP_TIMEZONE, type Crew, type Site } from '../types/database'
+import { type Crew, type Site } from '../types/database'
 
 export function AdminHistoryPage() {
   const today = chicagoTodayYmd()
@@ -96,11 +95,7 @@ export function AdminHistoryPage() {
     <AdminShell>
       <section className="panel">
         <h2>출결 이력</h2>
-        <p className="muted">
-          직원·조·현장·CT 날짜 범위로 필터합니다. 시각은{' '}
-          <strong>{APP_TIMEZONE}</strong>. CSV는{' '}
-          <Link to="/admin/export">엑셀 내보내기</Link>에서.
-        </p>
+        <p className="muted">직원·조·현장·CT 날짜 범위로 필터합니다.</p>
 
         <form className="filter-grid" onSubmit={(e) => void onSearch(e)}>
           <label>

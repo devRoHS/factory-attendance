@@ -33,7 +33,7 @@ import {
   weekdayShortKoFromMonday,
   datesInInclusiveRange,
 } from '../lib/time'
-import { APP_TIMEZONE, SHIFT_HOURS, type Crew, type ShiftSlot } from '../types/database'
+import { type Crew, type ShiftSlot } from '../types/database'
 
 type GridState = Record<string, SlotDraft>
 type ViewMode = 'week' | 'month'
@@ -379,10 +379,7 @@ export function AdminSchedulePage() {
       <section className="panel">
         <h2>조별 스케줄 편집</h2>
         <p className="muted">
-          각 조 × 날짜를 주간 ({SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}), 야간 (
-          {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end} +1일), 또는 휴무로 지정합니다. 달력:{' '}
-          <strong>{APP_TIMEZONE}</strong>. 3일 교대 패턴을 주간·월간에 채운 뒤 셀을 수동으로 조정할 수
-          있습니다. 저장 시 게시됩니다.
+          근무 스케줄을 편집할 수 있습니다. 저장 시 게시됩니다.
           {!canWrite && (
             <>
               {' '}
