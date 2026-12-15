@@ -54,6 +54,73 @@ export async function listShiftAssignmentsInRange(
 
 export type SlotDraft = ShiftSlot | null
 
+/**
+ * Within a fixed date list (current week/month view), shift crew slots from
+ * `fromYmd` onward by `pushDays`. Days that would land outside `dates` are
+ * dropped (counted in `truncated`). Does not mutate `grid`.
+ */
+export function pushAssignmentsInView(options: {
+  grid: Record<string, SlotDraft>
+  crewIds: string[]
+  dates: string[]
+  fromYmd: string
+  pushDays: number
+  cellKey: (crewId: string, workDate: string) => string
+}): { grid: Record<string, SlotDraft>; truncated: number } {
+  const { grid, crewIds, dates, fromYmd, pushDays, cellKey } = options
+  if (pushDays <= 0 || dates.length === 0) {
+    return { grid: { ...grid }, truncated: 0 }
+  }
+
+  const dateSet = new Set(dates)
+  const affected = dates.filter((d) => d >= fromYmd)
+  const next = { ...grid }
+
+  type Snap = { crewId: string; date: string; slot: SlotDraft }
+  const snapshots: Snap[] = []
+  for (const crewId of crewIds) {
+    for (const d of affected) {
+      snapshots.push({ crewId, date: d, slot: grid[cellKey(crewId, d)] ?? null })
+    }
+  }
+
+  for (const crewId of crewIds) {
+    for (const d of affected) {
+      next[cellKey(crewId, d)] = null
+    }
+  }
+
+  let truncated = 0
+  for (const snap of snapshots) {
+    if (snap.slot === null) continue
+    const newDate = addDaysYmd(snap.date, pushDays)
+    if (!dateSet.has(newDate)) {
+      truncated += 1
+      continue
+    }
+    next[cellKey(snap.crewId, newDate)] = snap.slot
+  }
+
+  return { grid: next, truncated }
+}
+
+/** Clear every crew×date cell in the given view dates (draft only). */
+export function clearAssignmentsInView(options: {
+  grid: Record<string, SlotDraft>
+  crewIds: string[]
+  dates: string[]
+  cellKey: (crewId: string, workDate: string) => string
+}): Record<string, SlotDraft> {
+  const { grid, crewIds, dates, cellKey } = options
+  const next = { ...grid }
+  for (const crewId of crewIds) {
+    for (const d of dates) {
+      next[cellKey(crewId, d)] = null
+    }
+  }
+  return next
+}
+
 /** Upsert painted cells; delete cleared (null) cells for the given crew×dates. */
 export async function saveShiftAssignments(
   rows: { crew_id: string; work_date: string; slot: SlotDraft }[],

@@ -155,6 +155,23 @@ export function weekDatesFromMonday(mondayYmd: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDaysYmd(mondayYmd, i))
 }
 
+/**
+ * Monday-start calendar weeks that cover the month containing `monthStartYmd`
+ * (YYYY-MM-01). Padding days may fall in the previous/next month.
+ */
+export function calendarWeeksMonday(monthStartYmd: string): string[][] {
+  const monthEnd = endOfMonthYmd(monthStartYmd)
+  const firstMonday = startOfWeekMonday(monthStartYmd)
+  const lastSunday = addDaysYmd(startOfWeekMonday(monthEnd), 6)
+  const weeks: string[][] = []
+  let cur = firstMonday
+  while (cur <= lastSunday) {
+    weeks.push(weekDatesFromMonday(cur))
+    cur = addDaysYmd(cur, 7)
+  }
+  return weeks
+}
+
 /** Short weekday + month/day for a calendar YYYY-MM-DD (e.g. "Mon Mar 16"). */
 export function formatYmdShort(ymd: string): string {
   const { y, m, d } = parseYmd(ymd)
