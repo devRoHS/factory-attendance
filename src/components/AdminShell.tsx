@@ -1,33 +1,49 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { canAccessAccounts, roleLabelKo } from '../lib/roles'
+import {
+  canAccessAccounts,
+  canAccessRawHistory,
+  roleLabelKo,
+} from '../lib/roles'
 import { SessionControls } from './SessionControls'
 
 interface AdminShellProps {
   children: ReactNode
 }
 
-const TABS: { to: string; label: string; masterOnly?: boolean }[] = [
+const TABS: {
+  to: string
+  label: string
+  masterOnly?: boolean
+  /** Raw punch History — Master only (separate from 이력관리). */
+  rawHistoryOnly?: boolean
+}[] = [
   { to: '/admin/live', label: '실시간 현황' },
   { to: '/admin/schedule', label: '스케줄' },
   { to: '/admin/crews', label: '조원' },
   // Master-only; label matches other Korean desk menus.
   { to: '/admin/employees', label: '계정', masterOnly: true },
-  { to: '/admin/history', label: '이력' },
-  { to: '/admin/export', label: '내보내기' },
+  { to: '/admin/settlement', label: '월정산' },
+  { to: '/admin/export', label: '이력관리' },
+  { to: '/admin/history', label: 'History', rawHistoryOnly: true },
   { to: '/admin/qr', label: 'QR' },
 ]
 
 /**
  * Admin desk chrome matching sample top-tab pattern.
  * 실시간 현황 is first; other desk areas are peer tabs.
- * 계정 tab is Master-only (admin must not see the tab).
+ * 계정 + History (raw punch) are Master-only; 월정산/이력관리 are admin+master.
  */
 export function AdminShell({ children }: AdminShellProps) {
   const { profile } = useAuth()
   const showAccounts = canAccessAccounts(profile?.role)
-  const tabs = TABS.filter((tab) => !tab.masterOnly || showAccounts)
+  const showRawHistory = canAccessRawHistory(profile?.role)
+  const tabs = TABS.filter((tab) => {
+    if (tab.masterOnly && !showAccounts) return false
+    if (tab.rawHistoryOnly && !showRawHistory) return false
+    return true
+  })
 
   return (
     <div className="adm-shell">

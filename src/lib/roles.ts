@@ -42,6 +42,16 @@ export function canAccessAccounts(role: UserRole | null | undefined): boolean {
   return role === 'master'
 }
 
+/**
+ * Raw punch audit tab (`/admin/history`, label History) — Master only.
+ * Admin uses 이력관리 (`/admin/export`) for paired hours + Excel.
+ */
+export function canAccessRawHistory(
+  role: UserRole | null | undefined,
+): boolean {
+  return role === 'master'
+}
+
 export function canAccessQrKiosk(role: UserRole | null | undefined): boolean {
   return role === 'master' || role === 'admin' || role === 'kiosk'
 }

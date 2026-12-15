@@ -263,18 +263,26 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 7. Requires migrations `20251215000009_desk_punch_rls.sql` (insert) and `20251215000011_desk_punch_update_rls.sql` (update/delete for corrections) so **admin** (and master) can write desk punches.
 8. Click **새로고침** after an employee clocks in/out on `/app` or after a desk punch.
 
-### History
+### History (Master only — raw punch audit)
 
-1. Open **History** (`/admin/history`).
+1. Sign in as **master** → **History** (`/admin/history`). Admin does not see this tab and is redirected away.
 2. Set **From / To** (CT calendar dates); optional employee, crew, site filters → **Search**.
-3. Confirm in/out rows list times in America/Chicago.
+3. Confirm in/out rows list times in America/Chicago (QR + manual).
 
-### Excel export
+### 이력관리 (paired hours + Excel)
 
-1. Open **엑셀 내보내기** (`/admin/export`).
+1. Open **이력관리** (`/admin/export`) as master or admin.
 2. Choose the same period/filters → **미리보기** (hours summary + in/out pairs).
 3. Hours summary includes **지각횟수** (late count): clock-in more than 10 minutes after the assigned shift start (Day 06:00 / Night 18:00 CT).
 4. **엑셀 다운로드** — branded `.xlsx` (HYUNDAI MOVEX logo, blue header row, Korean column titles, borders, zebra rows, frozen header). Sheets: **시간 요약** + **출퇴근 상세**. Open punches (in without out) show blank hours in the detail section.
+
+### 월정산 (vendor headcount settlement)
+
+1. Open **월정산** (`/admin/settlement`) as master or admin.
+2. Pick a CT calendar month. For each scheduled crew **주간/야간** shift that day, capacity is **4 people**.
+3. **실출근** = roster members with a clock-in in the shift window who are not 조퇴 (closed pair under 10 hours). **결원** = max(0, 4 − 실출근).
+4. Enter optional **1인일 단가** (contract rate; stored in this browser). **공제 산정** = 결원 인일 × 단가 when set.
+5. **Excel 다운로드** exports summary + vacancy shifts. **월 마감 · 확정** is a local browser flag only (no server lock / no migration).
 
 Employees never see these admin routes (ProtectedRoute + RLS).
 
@@ -406,8 +414,9 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin` | master **or admin** | Desk home (Korean menus) |
 | `/admin/employees` | **master only** | 계정 tab; create employee/admin + KR\|EN locale; admin redirected away |
 | `/admin/live` | master **or admin** | Today (CT) live status by crew/slot |
-| `/admin/history` | master **or admin** | Attendance history filters |
-| `/admin/export` | master **or admin** | Period Excel (.xlsx) export (hours + in/out) |
+| `/admin/history` | **master only** | History tab — raw punch audit (QR/manual) |
+| `/admin/export` | master **or admin** | 이력관리 — paired hours + Excel (.xlsx) |
+| `/admin/settlement` | master **or admin** | 월정산 — 4-person shift headcount / vacancy |
 | `/admin/qr` | master, admin, **or kiosk** | Mint: master/kiosk only; admin view-only; kiosk lands here only |
 | `/admin/schedule` | master **or admin** | Week/month (+ calendar layout) + clear / push / AB·CD fill; save = master only |
 | `/admin/crews` | master **or admin** | Membership moves = master only |
