@@ -19,13 +19,13 @@
 insert into public.sites (id, name, latitude, longitude, radius_m, is_active)
 values (
   '00000000-0000-4000-8000-000000000001',
-  'Main Factory',
+  'HK TP2',
   null, -- lat/lng unused until location soft
   null,
   null,
   true
 )
-on conflict (id) do nothing;
+on conflict (id) do update set name = excluded.name;
 
 -- 4 crews × ~4 people (memberships added after placeholder auth users exist)
 insert into public.crews (id, name, sort_order, is_active) values

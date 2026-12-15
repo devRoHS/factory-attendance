@@ -21,11 +21,7 @@ import {
   formatChicagoHm,
   formatYmdKoLong,
 } from '../lib/time'
-import {
-  APP_TIMEZONE,
-  type AttendanceEventType,
-  type Site,
-} from '../types/database'
+import { type AttendanceEventType, type Site } from '../types/database'
 
 function statusClass(status: LiveClockStatus): string {
   switch (status) {
@@ -241,11 +237,7 @@ export function AdminLivePage() {
         {allowPunch && (
           <section className="panel desk-punch-panel" aria-labelledby="desk-punch-heading">
             <h2 id="desk-punch-heading">데스크 출퇴근</h2>
-            <p className="muted">
-              직원 선택 후 출근·퇴근을 기록합니다. 시각은{' '}
-              <strong>{APP_TIMEZONE}</strong> 기준이며 기본값은 현재 시각입니다. QR
-              스캔과 같은 출퇴근 이벤트로 저장됩니다 (방법: 수동).
-            </p>
+            <p className="muted">직원 선택 후 출근·퇴근을 기록합니다.</p>
 
             <div className="filter-grid desk-punch-grid">
               <label>
