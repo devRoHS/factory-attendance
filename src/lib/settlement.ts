@@ -233,9 +233,42 @@ export function formatWon(amount: number): string {
   }).format(amount)
 }
 
+/** Calendar days in the CT month containing `ymd`. */
+export function settlementCalendarDays(ymd: string): number {
+  return parseYmd(endOfMonthYmd(ymd)).d
+}
+
+/**
+ * Month capacity (월 정원 인일): every calendar day × day+night × headcount.
+ * Independent of whether those shifts are scheduled.
+ */
+export function settlementMonthCapacityPersonDays(ymd: string): number {
+  return (
+    settlementCalendarDays(ymd) *
+    2 *
+    SETTLEMENT_EXPECTED_HEADCOUNT
+  )
+}
+
+function eachYmdInMonth(monthStartYmd: string): string[] {
+  const end = endOfMonthYmd(monthStartYmd)
+  const out: string[] = []
+  for (let ymd = monthStartYmd; ymd <= end; ymd = addDaysYmd(ymd, 1)) {
+    out.push(ymd)
+  }
+  return out
+}
+
+function dateSlotKey(workDate: string, slot: 'day' | 'night'): string {
+  return `${workDate}|${slot}`
+}
+
 /**
  * Build monthly vendor settlement from shift_assignments + attendance_events.
- * Capacity per scheduled day/night crew shift is SETTLEMENT_EXPECTED_HEADCOUNT (4).
+ *
+ * 월 정원 인일 is calendar-based: days-in-month × 2 (주간+야간) × 4.
+ * 실출근 is still schedule + attendance. Unscheduled calendar day/night
+ * shifts count as full 결원 so month 결원 = 정원 − 실출근.
  */
 export async function buildMonthlySettlement(
   monthYmd: string,
@@ -245,6 +278,7 @@ export async function buildMonthlySettlement(
   const monthEndYmd = endOfMonthYmd(monthStartYmd)
   const closed = opts?.closed ?? isSettlementMonthClosed(monthStartYmd)
   const { y: year, m: month } = parseYmd(monthStartYmd)
+  const calendarDays = settlementCalendarDays(monthStartYmd)
 
   const [crewsRes, asgRes] = await Promise.all([
     listActiveCrews(),
@@ -326,7 +360,10 @@ export async function buildMonthlySettlement(
     pairsByEmployee.set(id, pairEmployeeEvents(events))
   }
 
-  const shiftRows: SettlementShiftRow[] = []
+  /** Per crew×date scheduled evaluations (조별 요약 basis). */
+  const scheduledCrewRows: SettlementShiftRow[] = []
+  /** Calendar day×slot → scheduled crew rows for that vendor capacity slot. */
+  const scheduledByDateSlot = new Map<string, SettlementShiftRow[]>()
 
   for (const asg of working) {
     const crew = crewById.get(asg.crew_id)
@@ -356,7 +393,7 @@ export async function buildMonthlySettlement(
     const structuralShort = Math.max(0, vacancy - accountedShort)
     const reasonAbsent = absentCount + structuralShort
 
-    shiftRows.push({
+    const row: SettlementShiftRow = {
       workDate: asg.work_date,
       crewId: crew.id,
       crewName: crew.name,
@@ -369,21 +406,81 @@ export async function buildMonthlySettlement(
       earlyLeaveCount,
       reason: reasonText(reasonAbsent, earlyLeaveCount),
       status: vacancyStatus(earlyLeaveCount, closed),
-    })
+    }
+    scheduledCrewRows.push(row)
+    const key = dateSlotKey(asg.work_date, asg.slot)
+    const list = scheduledByDateSlot.get(key) ?? []
+    list.push(row)
+    scheduledByDateSlot.set(key, list)
   }
 
-  shiftRows.sort((a, b) => {
+  scheduledCrewRows.sort((a, b) => {
     const d = a.workDate.localeCompare(b.workDate)
     if (d !== 0) return d
     return a.crewName.localeCompare(b.crewName, 'ko')
   })
+
+  /** One vendor capacity row per calendar day × 주간/야간 (정원 basis). */
+  const capacityRows: SettlementShiftRow[] = []
+  for (const workDate of eachYmdInMonth(monthStartYmd)) {
+    for (const slot of ['day', 'night'] as const) {
+      const scheduled = scheduledByDateSlot.get(dateSlotKey(workDate, slot)) ?? []
+      if (scheduled.length === 0) {
+        capacityRows.push({
+          workDate,
+          crewId: '',
+          crewName: '—',
+          slot,
+          slotLabel: slotLabel(slot),
+          expected: SETTLEMENT_EXPECTED_HEADCOUNT,
+          present: 0,
+          vacancy: SETTLEMENT_EXPECTED_HEADCOUNT,
+          absentCount: SETTLEMENT_EXPECTED_HEADCOUNT,
+          earlyLeaveCount: 0,
+          reason: '스케줄 없음',
+          status: closed ? '확정' : '산정',
+        })
+        continue
+      }
+      if (scheduled.length === 1) {
+        capacityRows.push(scheduled[0])
+        continue
+      }
+      // Rare: multiple crews painted the same day×slot — one vendor slot of 4.
+      scheduled.sort((a, b) => a.crewName.localeCompare(b.crewName, 'ko'))
+      const present = Math.min(
+        SETTLEMENT_EXPECTED_HEADCOUNT,
+        scheduled.reduce((s, r) => s + r.present, 0),
+      )
+      const vacancy = Math.max(0, SETTLEMENT_EXPECTED_HEADCOUNT - present)
+      const earlyLeaveCount = scheduled.reduce(
+        (s, r) => s + r.earlyLeaveCount,
+        0,
+      )
+      const absentCount = Math.max(0, vacancy - earlyLeaveCount)
+      capacityRows.push({
+        workDate,
+        crewId: scheduled[0].crewId,
+        crewName: scheduled.map((r) => r.crewName).join(' · '),
+        slot,
+        slotLabel: slotLabel(slot),
+        expected: SETTLEMENT_EXPECTED_HEADCOUNT,
+        present,
+        vacancy,
+        absentCount,
+        earlyLeaveCount,
+        reason: reasonText(absentCount, earlyLeaveCount),
+        status: vacancyStatus(earlyLeaveCount, closed),
+      })
+    }
+  }
 
   const summaryMap = new Map<
     string,
     SettlementCrewSummary & { dayCount: number; nightCount: number }
   >()
 
-  for (const row of shiftRows) {
+  for (const row of scheduledCrewRows) {
     const existing = summaryMap.get(row.crewId) ?? {
       crewId: row.crewId,
       crewName: row.crewName,
@@ -431,10 +528,11 @@ export async function buildMonthlySettlement(
         a.sortOrder - b.sortOrder || a.crewName.localeCompare(b.crewName, 'ko'),
     )
 
-  const expectedPersonDays = shiftRows.reduce((s, r) => s + r.expected, 0)
-  const presentPersonDays = shiftRows.reduce((s, r) => s + r.present, 0)
-  const vacancyPersonDays = shiftRows.reduce((s, r) => s + r.vacancy, 0)
-  const vacancyShifts = shiftRows.filter((r) => r.vacancy > 0)
+  const expectedPersonDays = settlementMonthCapacityPersonDays(monthStartYmd)
+  const presentPersonDays = capacityRows.reduce((s, r) => s + r.present, 0)
+  const vacancyPersonDays = capacityRows.reduce((s, r) => s + r.vacancy, 0)
+  const vacancyShifts = capacityRows.filter((r) => r.vacancy > 0)
+  const shiftSlotCount = calendarDays * 2
 
   return {
     data: {
@@ -445,7 +543,7 @@ export async function buildMonthlySettlement(
       expectedPersonDays,
       presentPersonDays,
       vacancyPersonDays,
-      shiftSlotCount: shiftRows.length,
+      shiftSlotCount,
       vacancyShiftCount: vacancyShifts.length,
       crewSummaries,
       vacancyShifts,
@@ -541,13 +639,13 @@ export async function buildSettlementXlsx(opts: {
   })
 }
 
-/** Display helpers for capacity footnote like "31일 × 4명 × 주·야 2교대". */
+/** Display helper matching sample: "31일 × 4명 × 주·야 2교대". */
 export function capacityFootnote(s: MonthlySettlement): string {
-  const days = parseYmd(s.monthEndYmd).d
-  return `${days}일 × ${SETTLEMENT_EXPECTED_HEADCOUNT}명 기준 · 스케줄된 주·야 교대 ${s.shiftSlotCount}슬롯`
+  const days = settlementCalendarDays(s.monthStartYmd)
+  return `${days}일 × ${SETTLEMENT_EXPECTED_HEADCOUNT}명 × 주·야 2교대`
 }
 
 export function presentFootnote(s: MonthlySettlement): string {
-  if (s.shiftSlotCount === 0) return '스케줄된 교대 없음'
+  if (s.shiftSlotCount === 0) return '교대 슬롯 없음'
   return `교대 슬롯 ${s.shiftSlotCount}개 중 ${s.vacancyShiftCount}개에서 결원`
 }

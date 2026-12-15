@@ -323,7 +323,7 @@ export function AdminSettlementPage() {
                 ) : (
                   settlement.vacancyShifts.map((row) => (
                     <div
-                      key={`${row.crewId}-${row.workDate}-${row.slot}`}
+                      key={`${row.crewId || 'unscheduled'}-${row.workDate}-${row.slot}`}
                       className="adm-grid-row settle-vacancy-grid"
                     >
                       <span>{formatVacancyDate(row.workDate)}</span>
