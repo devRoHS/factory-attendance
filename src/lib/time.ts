@@ -271,6 +271,11 @@ export function chicagoYmdFromIso(iso: string): string {
   return ctYmd.format(new Date(iso))
 }
 
+/** Hour 0–23 of an instant in America/Chicago. */
+export function chicagoHourFromIso(iso: string): number {
+  return chicagoParts(new Date(iso)).hour
+}
+
 /** HH:mm in America/Chicago (24h). */
 export function formatChicagoHm(iso: string): string {
   const parts = chicagoParts(new Date(iso))
