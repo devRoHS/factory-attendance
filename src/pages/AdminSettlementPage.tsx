@@ -349,22 +349,6 @@ export function AdminSettlementPage() {
                 )}
               </div>
             </section>
-
-            <div className="settle-steps">
-              <div className="settle-step">
-                <b>1. 산정</b> {loading ? '집계 중' : '완료'}
-              </div>
-              <div className="settle-step">
-                <b>2. 업체 확인</b> 이의제기 5일
-              </div>
-              <div className="settle-step">
-                <b>3. 확정 · 잠금</b>{' '}
-                {closed ? '확정됨 (로컬)' : '수정은 이력 기록'}
-              </div>
-              <div className="settle-step">
-                <b>4. 익월 지급</b> 공제 반영
-              </div>
-            </div>
           </>
         )}
       </div>

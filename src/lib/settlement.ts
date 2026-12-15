@@ -32,7 +32,7 @@ export const SETTLEMENT_MIN_PRESENT_HOURS = 10
 const UNIT_PRICE_STORAGE_KEY = 'factory-attendance.settlement.unitPrice'
 const CLOSED_STORAGE_PREFIX = 'factory-attendance.settlement.closed.'
 
-export type SettlementVacancyStatus = '업체 확인' | '판정 필요' | '확정'
+export type SettlementVacancyStatus = '산정' | '판정 필요' | '확정'
 
 export interface SettlementShiftRow {
   workDate: string
@@ -169,14 +169,12 @@ function reasonText(absentCount: number, earlyLeaveCount: number): string {
 }
 
 function vacancyStatus(
-  absentCount: number,
   earlyLeaveCount: number,
   closed: boolean,
 ): SettlementVacancyStatus {
   if (closed) return '확정'
   if (earlyLeaveCount > 0) return '판정 필요'
-  if (absentCount > 0) return '업체 확인'
-  return '업체 확인'
+  return '산정'
 }
 
 export function loadSettlementUnitPrice(): number | null {
@@ -370,7 +368,7 @@ export async function buildMonthlySettlement(
       absentCount: reasonAbsent,
       earlyLeaveCount,
       reason: reasonText(reasonAbsent, earlyLeaveCount),
-      status: vacancyStatus(reasonAbsent, earlyLeaveCount, closed),
+      status: vacancyStatus(earlyLeaveCount, closed),
     })
   }
 
