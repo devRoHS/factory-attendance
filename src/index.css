@@ -1674,7 +1674,12 @@ h3 {
 }
 
 .desk-punch-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
   gap: 0.55rem;
+  align-items: center;
 }
 
 .desk-punch-pick {
