@@ -741,6 +741,20 @@ h3 {
   align-items: end;
 }
 
+.filter-month-presets {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+
+.filter-month-presets-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .filter-actions {
   display: flex;
   flex-wrap: wrap;
