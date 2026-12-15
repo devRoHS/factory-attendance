@@ -28,7 +28,7 @@ export interface LiveMemberRow {
   employeeId: string
   fullName: string
   status: LiveClockStatus
-  /** True when first clock-in of the assigned shift is past the late grace. */
+  /** True when the effective shift clock-in is past the late grace. */
   late: boolean
   lastEventType: AttendanceEventType | null
   lastEventAt: string | null
@@ -116,6 +116,37 @@ export function isLateClockIn(
   return new Date(clockInIso).getTime() > lateAfterMs
 }
 
+/**
+ * Walk chronological events. A second `in` before an `out` supersedes the
+ * prior open `in` (desk time correction), instead of treating both as shifts.
+ */
+export function findOpenPunchState(eventsAsc: AttendanceEvent[]): {
+  openIn: AttendanceEvent | null
+  lastEvent: AttendanceEvent | null
+  lastClosedIn: AttendanceEvent | null
+  supersededInIds: string[]
+} {
+  let openIn: AttendanceEvent | null = null
+  let lastClosedIn: AttendanceEvent | null = null
+  const supersededInIds: string[] = []
+
+  for (const ev of eventsAsc) {
+    if (ev.event_type === 'in') {
+      if (openIn) supersededInIds.push(openIn.id)
+      openIn = ev
+      continue
+    }
+    if (openIn) {
+      lastClosedIn = openIn
+      openIn = null
+    }
+  }
+
+  const lastEvent =
+    eventsAsc.length > 0 ? eventsAsc[eventsAsc.length - 1]! : null
+  return { openIn, lastEvent, lastClosedIn, supersededInIds }
+}
+
 function deriveLiveStatus(
   slot: ShiftSlot | null,
   eventsAsc: AttendanceEvent[],
@@ -128,6 +159,51 @@ function deriveLiveStatus(
   }
   if (slot === 'off') return 'off'
   return 'not_in'
+}
+
+type EventRow = {
+  id: string
+  employee_id: string
+  site_id: string
+  event_type: AttendanceEventType
+  recorded_at: string
+  method: AttendanceMethod
+  qr_token_id: string | null
+  user_agent: string | null
+  admin_note: string | null
+  created_at: string
+  sites: { name: string } | { name: string }[] | null
+}
+
+function mapEventRow(row: EventRow): AttendanceEvent {
+  const siteEmbed = embedOne(row.sites)
+  return {
+    id: row.id,
+    employee_id: row.employee_id,
+    site_id: row.site_id,
+    event_type: row.event_type,
+    recorded_at: row.recorded_at,
+    method: row.method,
+    qr_token_id: row.qr_token_id,
+    user_agent: row.user_agent,
+    admin_note: row.admin_note,
+    created_at: row.created_at,
+    site_name: siteEmbed?.name,
+  }
+}
+
+const EVENT_SELECT =
+  'id, employee_id, site_id, event_type, recorded_at, method, qr_token_id, user_agent, admin_note, created_at, sites(name)'
+
+/** CT day window used by live status (midnight → 07:00 next day). */
+function liveDayWindowIso(workDate: string): {
+  startIso: string
+  endIso: string
+} {
+  return {
+    startIso: chicagoLocalToIso(workDate, 0, 0, 0),
+    endIso: chicagoLocalToIso(addDaysYmd(workDate, 1), 7, 0, 0),
+  }
 }
 
 export function liveStatusLabel(status: LiveClockStatus): string {
@@ -161,9 +237,58 @@ export async function listActiveEmployees(): Promise<{
   }
 }
 
+export interface DeskPunchResult {
+  data: AttendanceEvent | null
+  error: string | null
+  /** True when an existing open punch was updated instead of inserting. */
+  replaced: boolean
+}
+
+async function deleteAttendanceEventsByIds(
+  ids: string[],
+): Promise<string | null> {
+  if (ids.length === 0) return null
+  const { error } = await supabase
+    .from('attendance_events')
+    .delete()
+    .in('id', ids)
+  return error?.message ?? null
+}
+
+async function updateAttendanceEvent(
+  eventId: string,
+  patch: {
+    siteId: string
+    recordedAtIso: string
+    adminNote: string | null
+    userAgent: string | null
+  },
+): Promise<{ data: AttendanceEvent | null; error: string | null }> {
+  const { data, error } = await supabase
+    .from('attendance_events')
+    .update({
+      site_id: patch.siteId,
+      recorded_at: patch.recordedAtIso,
+      method: 'manual' satisfies AttendanceMethod,
+      qr_token_id: null,
+      user_agent: patch.userAgent,
+      admin_note: patch.adminNote,
+    })
+    .eq('id', eventId)
+    .select(EVENT_SELECT)
+    .single()
+
+  if (error) return { data: null, error: error.message }
+  return { data: mapEventRow(data as unknown as EventRow), error: null }
+}
+
 /**
  * Admin/master desk punch: insert attendance_events like QR clock
  * (event_type in|out) with method=manual and editable recorded_at.
+ *
+ * If the employee already has an open clock-in and admin punches 출근 again,
+ * UPDATEs that open row (and drops superseded duplicate `in` events) instead
+ * of inserting a second clock-in. Same for re-punching 퇴근 while already out.
  */
 export async function recordDeskPunch(opts: {
   employeeId: string
@@ -171,9 +296,66 @@ export async function recordDeskPunch(opts: {
   eventType: AttendanceEventType
   recordedAtIso: string
   adminNote?: string | null
-}): Promise<{ data: AttendanceEvent | null; error: string | null }> {
+}): Promise<DeskPunchResult> {
   const ua =
     typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 512) : null
+  const note = opts.adminNote ?? null
+  const workDate = chicagoYmdFromIso(opts.recordedAtIso)
+  const { startIso, endIso } = liveDayWindowIso(workDate)
+
+  const existingRes = await listEventsInIsoRange(startIso, endIso, {
+    employeeIds: [opts.employeeId],
+  })
+  if (existingRes.error) {
+    return { data: null, error: existingRes.error, replaced: false }
+  }
+
+  const { openIn, lastEvent, supersededInIds } = findOpenPunchState(
+    existingRes.data,
+  )
+
+  // Re-clock-in while already in → edit open punch time (preferred UX).
+  if (opts.eventType === 'in' && openIn) {
+    const orphanIds = supersededInIds.filter((id) => id !== openIn.id)
+    const delError = await deleteAttendanceEventsByIds(orphanIds)
+    if (delError) return { data: null, error: delError, replaced: false }
+
+    const updated = await updateAttendanceEvent(openIn.id, {
+      siteId: opts.siteId,
+      recordedAtIso: opts.recordedAtIso,
+      adminNote: '데스크 시간 수정',
+      userAgent: ua,
+    })
+    if (updated.error) {
+      return { data: null, error: updated.error, replaced: false }
+    }
+    return { data: updated.data, error: null, replaced: true }
+  }
+
+  // Re-clock-out while already out → edit last out time.
+  if (
+    opts.eventType === 'out' &&
+    !openIn &&
+    lastEvent &&
+    lastEvent.event_type === 'out'
+  ) {
+    const updated = await updateAttendanceEvent(lastEvent.id, {
+      siteId: opts.siteId,
+      recordedAtIso: opts.recordedAtIso,
+      adminNote: '데스크 시간 수정',
+      userAgent: ua,
+    })
+    if (updated.error) {
+      return { data: null, error: updated.error, replaced: false }
+    }
+    return { data: updated.data, error: null, replaced: true }
+  }
+
+  // Drop any superseded duplicate `in` rows before pairing a new out.
+  if (opts.eventType === 'out' && supersededInIds.length > 0) {
+    const delError = await deleteAttendanceEventsByIds(supersededInIds)
+    if (delError) return { data: null, error: delError, replaced: false }
+  }
 
   const { data, error } = await supabase
     .from('attendance_events')
@@ -185,46 +367,16 @@ export async function recordDeskPunch(opts: {
       method: 'manual' satisfies AttendanceMethod,
       qr_token_id: null,
       user_agent: ua,
-      admin_note: opts.adminNote ?? null,
+      admin_note: note,
     })
-    .select(
-      'id, employee_id, site_id, event_type, recorded_at, method, qr_token_id, user_agent, admin_note, created_at, sites(name)',
-    )
+    .select(EVENT_SELECT)
     .single()
 
-  if (error) return { data: null, error: error.message }
-
-  type EventRow = {
-    id: string
-    employee_id: string
-    site_id: string
-    event_type: AttendanceEventType
-    recorded_at: string
-    method: AttendanceMethod
-    qr_token_id: string | null
-    user_agent: string | null
-    admin_note: string | null
-    created_at: string
-    sites: { name: string } | { name: string }[] | null
-  }
-
-  const row = data as unknown as EventRow
-  const siteEmbed = embedOne(row.sites)
+  if (error) return { data: null, error: error.message, replaced: false }
   return {
-    data: {
-      id: row.id,
-      employee_id: row.employee_id,
-      site_id: row.site_id,
-      event_type: row.event_type,
-      recorded_at: row.recorded_at,
-      method: row.method,
-      qr_token_id: row.qr_token_id,
-      user_agent: row.user_agent,
-      admin_note: row.admin_note,
-      created_at: row.created_at,
-      site_name: siteEmbed?.name,
-    },
+    data: mapEventRow(data as unknown as EventRow),
     error: null,
+    replaced: false,
   }
 }
 
@@ -285,9 +437,7 @@ async function listEventsInIsoRange(
 ): Promise<{ data: AttendanceEvent[]; error: string | null }> {
   let query = supabase
     .from('attendance_events')
-    .select(
-      'id, employee_id, site_id, event_type, recorded_at, method, qr_token_id, user_agent, admin_note, created_at, sites(name)',
-    )
+    .select(EVENT_SELECT)
     .gte('recorded_at', startIso)
     .lt('recorded_at', endExclusiveIso)
     .order('recorded_at', { ascending: true })
@@ -302,37 +452,7 @@ async function listEventsInIsoRange(
   const { data, error } = await query
   if (error) return { data: [], error: error.message }
 
-  type EventRow = {
-    id: string
-    employee_id: string
-    site_id: string
-    event_type: AttendanceEventType
-    recorded_at: string
-    method: AttendanceMethod
-    qr_token_id: string | null
-    user_agent: string | null
-    admin_note: string | null
-    created_at: string
-    sites: { name: string } | { name: string }[] | null
-  }
-
-  const rows = ((data ?? []) as unknown as EventRow[]).map((r) => {
-    const siteEmbed = embedOne(r.sites)
-    return {
-      id: r.id,
-      employee_id: r.employee_id,
-      site_id: r.site_id,
-      event_type: r.event_type,
-      recorded_at: r.recorded_at,
-      method: r.method,
-      qr_token_id: r.qr_token_id,
-      user_agent: r.user_agent,
-      admin_note: r.admin_note,
-      created_at: r.created_at,
-      site_name: siteEmbed?.name,
-    } satisfies AttendanceEvent
-  })
-
+  const rows = ((data ?? []) as unknown as EventRow[]).map(mapEventRow)
   return { data: rows, error: null }
 }
 
@@ -359,8 +479,7 @@ export async function loadLiveStatus(
 
   // Live day window: CT midnight → 07:00 next day (covers day + night spill).
   // Prefer this over the tighter shift pad so desk punches always refresh status.
-  const startIso = chicagoLocalToIso(workDate, 0, 0, 0)
-  const endIso = chicagoLocalToIso(addDaysYmd(workDate, 1), 7, 0, 0)
+  const { startIso, endIso } = liveDayWindowIso(workDate)
 
   let events: AttendanceEvent[] = []
   if (employeeIds.length > 0) {
@@ -383,19 +502,21 @@ export async function loadLiveStatus(
     const rows: LiveMemberRow[] = crewMembers.map((m) => {
       const all = eventsByEmployee.get(m.employee_id) ?? []
       const status = deriveLiveStatus(slot, all)
-      const firstIn = all.find((e) => e.event_type === 'in') ?? null
-      const late = firstIn
-        ? isLateClockIn(firstIn.recorded_at, slot, workDate)
+      const { openIn, lastEvent, lastClosedIn } = findOpenPunchState(all)
+      // Late + 출근 column use the effective open (or last closed) clock-in so
+      // they stay aligned with export after consecutive-in corrections.
+      const lateSource = openIn ?? lastClosedIn
+      const late = lateSource
+        ? isLateClockIn(lateSource.recorded_at, slot, workDate)
         : false
-      const last = all[all.length - 1] ?? null
       return {
         employeeId: m.employee_id,
         fullName: m.full_name,
         status,
         late,
-        lastEventType: last?.event_type ?? null,
-        lastEventAt: last?.recorded_at ?? null,
-        siteName: last?.site_name ?? null,
+        lastEventType: openIn ? 'in' : (lastEvent?.event_type ?? null),
+        lastEventAt: openIn?.recorded_at ?? lastEvent?.recorded_at ?? null,
+        siteName: openIn?.site_name ?? lastEvent?.site_name ?? null,
       }
     })
 
@@ -506,23 +627,8 @@ export function pairInOutEvents(
 
     for (const ev of sorted) {
       if (ev.event_type === 'in') {
-        if (openIn) {
-          pairs.push({
-            employeeId: openIn.employee_id,
-            employeeName: openIn.employee_name ?? openIn.employee_id.slice(0, 8),
-            crewName: openIn.crew_name ?? null,
-            workDateCt: chicagoYmdFromIso(openIn.recorded_at),
-            clockInIso: openIn.recorded_at,
-            clockOutIso: null,
-            hours: null,
-            siteIn: openIn.site_name ?? null,
-            siteOut: null,
-            methodIn: openIn.method,
-            methodOut: null,
-            open: true,
-            late: false,
-          })
-        }
+        // Consecutive `in` supersedes the prior open punch (desk time edit).
+        // Do not emit an orphan open row — that caused Live vs Export mismatch.
         openIn = ev
         continue
       }
