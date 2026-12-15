@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { listActiveCrews } from './schedule'
-import type { UserRole } from '../types/database'
+import type { ProfileLocale, UserRole } from '../types/database'
 
 export type ProvisionableRole = Extract<UserRole, 'employee' | 'admin'>
 /** Directory may include master (promoted via SQL); UI create is employee|admin only. */
@@ -12,6 +12,7 @@ export interface StaffDirectoryRow {
   email: string
   role: DirectoryRole
   is_active: boolean
+  locale: ProfileLocale
   crew_id: string | null
   crew_name: string | null
 }
@@ -21,6 +22,8 @@ export interface CreateAccountInput {
   email: string
   password: string
   role: ProvisionableRole
+  /** KR or EN — persisted on profiles.locale. */
+  locale: ProfileLocale
   crewId?: string | null
 }
 
@@ -32,6 +35,7 @@ export interface CreateAccountResult {
   crew_id: string | null
   crew_name: string | null
   role: ProvisionableRole
+  locale: ProfileLocale
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -52,8 +56,12 @@ export async function listStaffDirectory(): Promise<{
   const { data, error } = await supabase.rpc('list_staff_directory')
   if (error) return { data: [], error: error.message }
 
+  const rows = (data ?? []) as Array<StaffDirectoryRow & { locale?: string | null }>
   return {
-    data: (data ?? []) as StaffDirectoryRow[],
+    data: rows.map((row) => ({
+      ...row,
+      locale: row.locale === 'EN' ? 'EN' : 'KR',
+    })),
     error: null,
   }
 }
@@ -71,7 +79,7 @@ export async function listCrewOptions(): Promise<{
 }
 
 /**
- * Calls the create-account Edge Function with the signed-in admin JWT.
+ * Calls the create-account Edge Function with the signed-in master JWT.
  * Service role never leaves the function.
  */
 export async function createStaffAccount(
@@ -82,6 +90,10 @@ export async function createStaffAccount(
 
   if (input.role !== 'employee' && input.role !== 'admin') {
     return { data: null, error: 'Role must be employee or admin.' }
+  }
+
+  if (input.locale !== 'KR' && input.locale !== 'EN') {
+    return { data: null, error: 'Locale must be KR or EN.' }
   }
 
   const emailError = validateAccountEmail(input.email)
@@ -100,6 +112,7 @@ export async function createStaffAccount(
     email: input.email.trim(),
     password,
     role: input.role,
+    locale: input.locale,
   }
   if (input.role === 'employee' && input.crewId) {
     body.crew_id = input.crewId
@@ -133,5 +146,11 @@ export async function createStaffAccount(
     return { data: null, error: 'Unexpected response from create-account.' }
   }
 
-  return { data: payload, error: null }
+  return {
+    data: {
+      ...payload,
+      locale: payload.locale === 'EN' ? 'EN' : 'KR',
+    },
+    error: null,
+  }
 }

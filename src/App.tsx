@@ -15,6 +15,10 @@ import { AdminCrewsPage } from './pages/AdminCrewsPage'
 import { AdminEmployeesPage } from './pages/AdminEmployeesPage'
 import { QrKioskPage } from './pages/QrKioskPage'
 import { ADMIN_DESK_ROLES, QR_KIOSK_ROLES } from './lib/roles'
+import type { UserRole } from './types/database'
+
+/** Accounts provisioning — Master only (admin must not open create routes). */
+const MASTER_ONLY: UserRole[] = ['master']
 
 export default function App() {
   return (
@@ -105,7 +109,7 @@ export default function App() {
           <Route
             path="/admin/employees"
             element={
-              <ProtectedRoute role={ADMIN_DESK_ROLES}>
+              <ProtectedRoute role={MASTER_ONLY}>
                 <AdminEmployeesPage />
               </ProtectedRoute>
             }

@@ -13,6 +13,7 @@ import {
   SESSION_IDLE_MS,
   sessionTimeoutApplies,
 } from '../lib/sessionTimeout'
+import { normalizeLocale } from '../lib/i18n'
 import type { Profile } from '../types/database'
 
 interface AuthContextValue {
@@ -46,7 +47,10 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
     console.error('[auth] profile fetch failed', error.message)
     return null
   }
-  return data as Profile | null
+  if (!data) return null
+  const row = data as Profile & { locale?: string | null }
+  // Pre-migration rows / missing column → treat as KR.
+  return { ...row, locale: normalizeLocale(row.locale) }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

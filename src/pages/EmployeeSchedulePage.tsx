@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EmployeeShell } from '../components/EmployeeShell'
-import { getMyWeekSchedule, slotHoursLabel, slotLabel } from '../lib/schedule'
+import { useAuth } from '../contexts/AuthContext'
+import { getMyWeekSchedule } from '../lib/schedule'
+import {
+  formatYmdShortI18n,
+  normalizeLocale,
+  slotHoursLabelI18n,
+  slotLabelI18n,
+  t,
+} from '../lib/i18n'
 import {
   addDaysYmd,
   chicagoTodayYmd,
   formatWeekRange,
-  formatYmdKoShort,
   startOfWeekMonday,
   weekDatesFromMonday,
 } from '../lib/time'
 import { APP_TIMEZONE, type Crew, type ShiftAssignment, type ShiftSlot } from '../types/database'
 
 export function EmployeeSchedulePage() {
+  const { profile } = useAuth()
+  const locale = normalizeLocale(profile?.locale)
   const [weekStart, setWeekStart] = useState(() => startOfWeekMonday(chicagoTodayYmd()))
   const [crew, setCrew] = useState<Crew | null>(null)
   const [byDate, setByDate] = useState<Record<string, ShiftSlot | null>>({})
@@ -45,8 +54,10 @@ export function EmployeeSchedulePage() {
   return (
     <EmployeeShell>
       <div className="emp-page">
-        <h1 className="emp-page-title">내 스케줄</h1>
-        <p className="muted">선택한 주의 조 스케줄 ({APP_TIMEZONE}).</p>
+        <h1 className="emp-page-title">{t(locale, 'mySchedule')}</h1>
+        <p className="muted">
+          {t(locale, 'scheduleHint', { tz: APP_TIMEZONE })}
+        </p>
 
         <div className="schedule-toolbar">
           <div className="btn-row">
@@ -60,7 +71,7 @@ export function EmployeeSchedulePage() {
                 setWeekStart(addDaysYmd(weekStart, -7))
               }}
             >
-              ← 이전 주
+              {t(locale, 'prevWeek')}
             </button>
             <button
               type="button"
@@ -72,7 +83,7 @@ export function EmployeeSchedulePage() {
                 setWeekStart(startOfWeekMonday(chicagoTodayYmd()))
               }}
             >
-              이번 주
+              {t(locale, 'thisWeek')}
             </button>
             <button
               type="button"
@@ -84,7 +95,7 @@ export function EmployeeSchedulePage() {
                 setWeekStart(addDaysYmd(weekStart, 7))
               }}
             >
-              다음 주 →
+              {t(locale, 'nextWeek')}
             </button>
           </div>
           <p className="schedule-week-label">
@@ -97,18 +108,16 @@ export function EmployeeSchedulePage() {
             {error}
           </p>
         )}
-        {loading && <p className="muted">불러오는 중…</p>}
+        {loading && <p className="muted">{t(locale, 'loading')}</p>}
 
         {!loading && !crew && (
-          <p className="banner banner-warn">
-            아직 활성 조에 없습니다. 관리자에게 조 배정을 요청하세요.
-          </p>
+          <p className="banner banner-warn">{t(locale, 'noActiveCrew')}</p>
         )}
 
         {!loading && crew && (
           <>
             <p>
-              조: <strong>{crew.name}</strong>
+              {t(locale, 'crew')}: <strong>{crew.name}</strong>
             </p>
             <ul className="week-list">
               {dates.map((d) => {
@@ -116,12 +125,18 @@ export function EmployeeSchedulePage() {
                 return (
                   <li key={d} className={d === today ? 'is-today' : undefined}>
                     <div className="week-list-date">
-                      <strong>{formatYmdKoShort(d)}</strong>
-                      {d === today ? <span className="pill">오늘</span> : null}
+                      <strong>{formatYmdShortI18n(locale, d)}</strong>
+                      {d === today ? (
+                        <span className="pill">{t(locale, 'today')}</span>
+                      ) : null}
                     </div>
                     <div className="week-list-slot">
-                      <span className={`slot-badge slot-${slot ?? 'empty'}`}>{slotLabel(slot)}</span>
-                      <span className="muted">{slotHoursLabel(slot)}</span>
+                      <span className={`slot-badge slot-${slot ?? 'empty'}`}>
+                        {slotLabelI18n(locale, slot)}
+                      </span>
+                      <span className="muted">
+                        {slotHoursLabelI18n(locale, slot)}
+                      </span>
                     </div>
                   </li>
                 )

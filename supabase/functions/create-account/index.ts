@@ -8,6 +8,8 @@
  * Does not create `master` or `kiosk` from the UI (promote master via SQL;
  * kiosk stays Dashboard-only).
  *
+ * Accepts locale KR | EN (nationality / UI language) and stores it on profiles.
+ *
  * Secrets (Supabase Dashboard → Edge Functions → Secrets, or CLI):
  *   SUPABASE_URL
  *   SUPABASE_ANON_KEY
@@ -20,6 +22,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 
 const APP_TIMEZONE = 'America/Chicago'
 const ALLOWED_ROLES = new Set(['employee', 'admin'])
+const ALLOWED_LOCALES = new Set(['KR', 'EN'])
 /** Loose email shape for Auth; admin chooses the full value. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -34,6 +37,7 @@ type CreateBody = {
   email?: unknown
   password?: unknown
   role?: unknown
+  locale?: unknown
   crew_id?: unknown
 }
 
@@ -150,6 +154,16 @@ Deno.serve(async (req) => {
     }
     const role = roleRaw as 'employee' | 'admin'
 
+    const localeRaw =
+      typeof body.locale === 'string' ? body.locale.trim().toUpperCase() : 'KR'
+    if (!ALLOWED_LOCALES.has(localeRaw)) {
+      return jsonResponse(
+        { error: 'Locale must be KR or EN.' },
+        400,
+      )
+    }
+    const locale = localeRaw as 'KR' | 'EN'
+
     const email = emailRaw.toLowerCase()
     if (!EMAIL_PATTERN.test(email) || email.length > 254) {
       return jsonResponse(
@@ -201,6 +215,7 @@ Deno.serve(async (req) => {
         user_metadata: {
           full_name: fullName,
           role,
+          locale,
         },
       })
 
@@ -217,6 +232,7 @@ Deno.serve(async (req) => {
         id: userId,
         full_name: fullName,
         role,
+        locale,
         is_active: true,
       },
       { onConflict: 'id' },
@@ -238,6 +254,7 @@ Deno.serve(async (req) => {
       .update({
         full_name: fullName,
         role,
+        locale,
         is_active: true,
       })
       .eq('id', userId)
@@ -265,6 +282,7 @@ Deno.serve(async (req) => {
             email,
             temporary_password: password,
             role,
+            locale,
           },
           500,
         )
@@ -285,6 +303,7 @@ Deno.serve(async (req) => {
       crew_id: crewId,
       crew_name: crewName,
       role,
+      locale,
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error'
