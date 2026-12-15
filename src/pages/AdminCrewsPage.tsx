@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
+import { AdminShell } from '../components/AdminShell'
 import { useAuth } from '../contexts/AuthContext'
 import {
   assignEmployeeToCrew,
@@ -9,7 +8,7 @@ import {
   type ActiveMembership,
   type CrewMembershipBoard,
 } from '../lib/crews'
-import { canWriteAdmin, roleLabelKo } from '../lib/roles'
+import { canWriteAdmin } from '../lib/roles'
 import { chicagoTodayYmd } from '../lib/time'
 import { APP_TIMEZONE, type Crew } from '../types/database'
 
@@ -93,11 +92,7 @@ export function AdminCrewsPage() {
   const memberCount = crews.reduce((n, c) => n + (board?.byCrew[c.id]?.length ?? 0), 0)
 
   return (
-    <AppShell title="조 배정" roleLabel={roleLabelKo(profile?.role)}>
-      <p className="back-link">
-        <Link to="/admin">← 관리자 홈</Link>
-      </p>
-
+    <AdminShell>
       <section className="panel">
         <h2>조 멤버십</h2>
         <p className="muted">
@@ -206,7 +201,7 @@ export function AdminCrewsPage() {
           </div>
         )}
       </section>
-    </AppShell>
+    </AdminShell>
   )
 }
 

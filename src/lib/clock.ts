@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { chicagoDayBoundsIso, chicagoYmdFromIso, formatChicagoHm, hoursBetween } from './time'
 import type {
   AttendanceEvent,
   AttendanceEventType,
@@ -6,6 +7,16 @@ import type {
   MintQrResult,
   Site,
 } from '../types/database'
+
+export interface MyDayRecord {
+  workDate: string
+  clockInIso: string | null
+  clockOutIso: string | null
+  clockInHm: string | null
+  clockOutHm: string | null
+  hours: number | null
+  open: boolean
+}
 
 function rpcErrorMessage(error: { message: string; code?: string }): string {
   const msg = error.message || 'Request failed'
@@ -101,3 +112,88 @@ export async function listMyRecentEvents(
 
   return { data: rows, error: null }
 }
+
+/** Events for the signed-in employee in a CT calendar range (inclusive). */
+export async function listMyEventsInRange(
+  fromYmd: string,
+  toYmd: string,
+): Promise<{ data: AttendanceEvent[]; error: string | null }> {
+  const { startIso } = chicagoDayBoundsIso(fromYmd)
+  const { endExclusiveIso } = chicagoDayBoundsIso(toYmd)
+  const { data, error } = await supabase
+    .from('attendance_events')
+    .select(
+      'id, employee_id, site_id, event_type, recorded_at, method, qr_token_id, user_agent, admin_note, created_at, sites(name)',
+    )
+    .gte('recorded_at', startIso)
+    .lt('recorded_at', endExclusiveIso)
+    .order('recorded_at', { ascending: true })
+
+  if (error) return { data: [], error: error.message }
+
+  type EventRow = {
+    id: string
+    employee_id: string
+    site_id: string
+    event_type: AttendanceEvent['event_type']
+    recorded_at: string
+    method: AttendanceEvent['method']
+    qr_token_id: string | null
+    user_agent: string | null
+    admin_note: string | null
+    created_at: string
+    sites: { name: string } | { name: string }[] | null
+  }
+
+  const rows = ((data ?? []) as unknown as EventRow[]).map((r) => {
+    const siteEmbed = Array.isArray(r.sites) ? r.sites[0] : r.sites
+    return {
+      id: r.id,
+      employee_id: r.employee_id,
+      site_id: r.site_id,
+      event_type: r.event_type,
+      recorded_at: r.recorded_at,
+      method: r.method,
+      qr_token_id: r.qr_token_id,
+      user_agent: r.user_agent,
+      admin_note: r.admin_note,
+      created_at: r.created_at,
+      site_name: siteEmbed?.name,
+    } satisfies AttendanceEvent
+  })
+
+  return { data: rows, error: null }
+}
+
+/** Pair in/out events into day rows (open punch allowed). */
+export function pairEventsIntoDays(eventsAsc: AttendanceEvent[]): MyDayRecord[] {
+  const byDate = new Map<string, AttendanceEvent[]>()
+  for (const ev of eventsAsc) {
+    const ymd = chicagoYmdFromIso(ev.recorded_at)
+    const list = byDate.get(ymd) ?? []
+    list.push(ev)
+    byDate.set(ymd, list)
+  }
+
+  const days: MyDayRecord[] = []
+  for (const [workDate, list] of [...byDate.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
+    let clockInIso: string | null = null
+    let clockOutIso: string | null = null
+    for (const ev of list) {
+      if (ev.event_type === 'in' && !clockInIso) clockInIso = ev.recorded_at
+      if (ev.event_type === 'out') clockOutIso = ev.recorded_at
+    }
+    const open = Boolean(clockInIso && !clockOutIso)
+    days.push({
+      workDate,
+      clockInIso,
+      clockOutIso,
+      clockInHm: clockInIso ? formatChicagoHm(clockInIso) : null,
+      clockOutHm: clockOutIso ? formatChicagoHm(clockOutIso) : null,
+      hours: clockInIso && clockOutIso ? hoursBetween(clockInIso, clockOutIso) : null,
+      open,
+    })
+  }
+  return days
+}
+

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
+import { EmployeeShell } from '../components/EmployeeShell'
 import { getMyWeekSchedule, slotHoursLabel, slotLabel } from '../lib/schedule'
 import {
   addDaysYmd,
   chicagoTodayYmd,
   formatWeekRange,
-  formatYmdShort,
+  formatYmdKoShort,
   startOfWeekMonday,
   weekDatesFromMonday,
 } from '../lib/time'
@@ -44,16 +43,10 @@ export function EmployeeSchedulePage() {
   }, [weekStart])
 
   return (
-    <AppShell title="내 일정" roleLabel="직원">
-      <p className="back-link">
-        <Link to="/app">← 오늘</Link>
-      </p>
-
-      <section className="panel">
-        <h2>이번 주</h2>
-        <p className="muted">
-          선택한 주의 조 스케줄 ({APP_TIMEZONE}).
-        </p>
+    <EmployeeShell>
+      <div className="emp-page">
+        <h1 className="emp-page-title">내 스케줄</h1>
+        <p className="muted">선택한 주의 조 스케줄 ({APP_TIMEZONE}).</p>
 
         <div className="schedule-toolbar">
           <div className="btn-row">
@@ -123,8 +116,8 @@ export function EmployeeSchedulePage() {
                 return (
                   <li key={d} className={d === today ? 'is-today' : undefined}>
                     <div className="week-list-date">
-                      <strong>{formatYmdShort(d)}</strong>
-                      {d === today ? <span className="pill">Today</span> : null}
+                      <strong>{formatYmdKoShort(d)}</strong>
+                      {d === today ? <span className="pill">오늘</span> : null}
                     </div>
                     <div className="week-list-slot">
                       <span className={`slot-badge slot-${slot ?? 'empty'}`}>{slotLabel(slot)}</span>
@@ -136,7 +129,7 @@ export function EmployeeSchedulePage() {
             </ul>
           </>
         )}
-      </section>
-    </AppShell>
+      </div>
+    </EmployeeShell>
   )
 }

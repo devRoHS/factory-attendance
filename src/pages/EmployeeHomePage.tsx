@@ -1,51 +1,81 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { clockWithQr, listMyRecentEvents } from '../lib/clock'
-import { getMyScheduleToday, slotHoursLabel, slotLabel } from '../lib/schedule'
-import { formatChicagoDateTime, formatChicagoTime } from '../lib/time'
+import { EmployeeShell } from '../components/EmployeeShell'
 import {
-  APP_TIMEZONE,
-  SHIFT_HOURS,
-  type AttendanceEvent,
-  type AttendanceEventType,
-  type ClockResult,
-  type Crew,
-  type ShiftSlot,
-} from '../types/database'
-import { AppShell } from '../components/AppShell'
+  clockWithQr,
+  listMyEventsInRange,
+  listMyRecentEvents,
+  pairEventsIntoDays,
+} from '../lib/clock'
+import {
+  getMyScheduleToday,
+  getMyWeekSchedule,
+  slotHoursLabel,
+  slotLabel,
+  slotShortLabel,
+} from '../lib/schedule'
+import {
+  addDaysYmd,
+  chicagoTodayYmd,
+  formatChicagoTime,
+  formatYmdKoLong,
+  formatYmdKoShort,
+  startOfWeekMonday,
+  weekDatesFromMonday,
+  weekdayShortKoFromMonday,
+} from '../lib/time'
+import type { AttendanceEventType, ClockResult, Crew, ShiftSlot } from '../types/database'
 
 export function EmployeeHomePage() {
   const { profile } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [token, setToken] = useState(() => searchParams.get('token')?.trim() ?? '')
-  const [events, setEvents] = useState<AttendanceEvent[]>([])
-  const [eventsError, setEventsError] = useState<string | null>(null)
-  const [eventsLoading, setEventsLoading] = useState(true)
   const [submitting, setSubmitting] = useState<AttendanceEventType | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [lastResult, setLastResult] = useState<ClockResult | null>(null)
+
   const [todayCrew, setTodayCrew] = useState<Crew | null>(null)
   const [todaySlot, setTodaySlot] = useState<ShiftSlot | null>(null)
-  const [todayDate, setTodayDate] = useState<string>('')
+  const [todayDate, setTodayDate] = useState(() => chicagoTodayYmd())
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [scheduleLoading, setScheduleLoading] = useState(true)
 
-  async function refreshEvents() {
-    const { data, error } = await listMyRecentEvents(12)
-    setEvents(data)
-    setEventsError(error)
-    setEventsLoading(false)
+  const [weekSlots, setWeekSlots] = useState<Record<string, ShiftSlot | null>>({})
+  const [recentDays, setRecentDays] = useState<
+    ReturnType<typeof pairEventsIntoDays>
+  >([])
+  const [recentError, setRecentError] = useState<string | null>(null)
+  const [clockStatus, setClockStatus] = useState<'before' | 'in' | 'out'>('before')
+
+  const weekStart = useMemo(() => startOfWeekMonday(chicagoTodayYmd()), [])
+  const weekDates = useMemo(() => weekDatesFromMonday(weekStart), [weekStart])
+  const weekLabels = weekdayShortKoFromMonday()
+
+  async function refreshRecent() {
+    const from = addDaysYmd(chicagoTodayYmd(), -14)
+    const to = chicagoTodayYmd()
+    const { data, error } = await listMyEventsInRange(from, to)
+    if (error) {
+      setRecentError(error)
+      return
+    }
+    setRecentError(null)
+    setRecentDays(pairEventsIntoDays(data).slice(0, 5))
+
+    const { data: latest } = await listMyRecentEvents(1)
+    const last = latest[0]
+    if (!last) {
+      setClockStatus('before')
+    } else if (last.event_type === 'in') {
+      setClockStatus('in')
+    } else {
+      setClockStatus('out')
+    }
   }
 
   useEffect(() => {
     let cancelled = false
-    void listMyRecentEvents(12).then(({ data, error }) => {
-      if (cancelled) return
-      setEvents(data)
-      setEventsError(error)
-      setEventsLoading(false)
-    })
     void getMyScheduleToday().then(({ data, error }) => {
       if (cancelled) return
       setTodayCrew(data.crew)
@@ -54,14 +84,20 @@ export function EmployeeHomePage() {
       setScheduleError(error)
       setScheduleLoading(false)
     })
+    void getMyWeekSchedule(weekStart).then(({ data }) => {
+      if (cancelled) return
+      const map: Record<string, ShiftSlot | null> = {}
+      for (const d of weekDates) map[d] = null
+      for (const row of data.assignments) map[row.work_date] = row.slot
+      setWeekSlots(map)
+    })
+    void refreshRecent()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [weekStart, weekDates])
 
   useEffect(() => {
-    // Drop token from the URL so it is not left in history/share sheets.
-    // Token value is already seeded into state from the initial search params.
     if (searchParams.has('token')) {
       setSearchParams({}, { replace: true })
     }
@@ -84,146 +120,157 @@ export function EmployeeHomePage() {
     }
     setLastResult(data)
     setToken('')
-    void refreshEvents()
+    void refreshRecent()
   }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
   }
 
+  const statusPill =
+    clockStatus === 'in' ? (
+      <span className="pill-status pill-ok">근무중</span>
+    ) : clockStatus === 'out' ? (
+      <span className="pill-status pill-off">퇴근</span>
+    ) : (
+      <span className="pill-status pill-warn">출근 전</span>
+    )
+
   return (
-    <AppShell title="오늘" roleLabel="직원">
-      <section className="panel">
-        <h2>안녕하세요{profile ? `, ${profile.full_name}` : ''}</h2>
-        <p className="muted">
-          시간대: <strong>{APP_TIMEZONE}</strong>. 주간{' '}
-          {SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}, 야간{' '}
-          {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end}.
-        </p>
+    <EmployeeShell>
+      <div className="emp-page">
+        <header className="emp-greeting">
+          <p className="emp-date">{formatYmdKoLong(todayDate)}</p>
+          <h1>{profile?.full_name ? `${profile.full_name}님, 안녕하세요` : '안녕하세요'}</h1>
+        </header>
 
-        {scheduleLoading && <p className="muted">오늘 일정 불러오는 중…</p>}
-        {scheduleError && (
-          <p className="banner banner-error" role="alert">
-            {scheduleError}
-          </p>
-        )}
-        {!scheduleLoading && !scheduleError && (
-          <div className="today-schedule">
-            <p className="muted">오늘 (CT{todayDate ? ` · ${todayDate}` : ''})</p>
-            {todayCrew ? (
-              <>
-                <p className="today-crew">
-                  조 <strong>{todayCrew.name}</strong>
-                </p>
-                <p className="today-slot">
-                  <span className={`slot-badge slot-${todaySlot ?? 'empty'}`}>
-                    {slotLabel(todaySlot)}
-                  </span>
-                  <span className="muted">{slotHoursLabel(todaySlot)}</span>
-                </p>
-              </>
+        <section className="emp-card emp-card-row">
+          <div>
+            <div className="emp-card-label">오늘 근무</div>
+            {scheduleLoading ? (
+              <div className="emp-card-value muted">불러오는 중…</div>
+            ) : scheduleError ? (
+              <div className="emp-card-value">{scheduleError}</div>
+            ) : todayCrew ? (
+              <div className="emp-card-value">
+                {slotLabel(todaySlot)} {slotHoursLabel(todaySlot)}
+              </div>
             ) : (
-              <p className="banner banner-warn">
-                활성 조 배정이 없습니다. 관리자에게 조 배정을 요청하세요.
-              </p>
+              <div className="emp-card-value">조 배정 없음</div>
             )}
-            <p className="admin-nav">
-              <Link to="/app/schedule">내 주간 일정</Link>
-            </p>
           </div>
-        )}
-      </section>
+          {statusPill}
+        </section>
 
-      <section className="panel panel-spaced">
-        <h2>출퇴근</h2>
-        <p className="muted">
-          입구 QR을 스캔하거나(이 페이지로 토큰 포함 이동) 토큰을 붙여 넣은 뒤
-          출근/퇴근을 선택하세요.
-        </p>
-
-        <form className="stack" onSubmit={onSubmit}>
-          <label>
-            QR 토큰
-            <input
-              type="text"
-              name="qr_token"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="입구 QR 토큰 붙여넣기"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              disabled={submitting !== null}
-            />
-          </label>
-
-          <div className="btn-row">
+        <section className="emp-clock">
+          <form className="emp-clock-form" onSubmit={onSubmit}>
+            <label className="emp-token-label">
+              QR 토큰
+              <input
+                type="text"
+                name="qr_token"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="입구 QR 토큰 붙여넣기"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                disabled={submitting !== null}
+              />
+            </label>
             <button
               type="button"
-              className="btn-primary"
+              className="emp-cta"
               disabled={submitting !== null}
               onClick={() => void onClock('in')}
             >
-              {submitting === 'in' ? '출근 처리 중…' : '출근하기'}
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+                <path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1" />
+              </svg>
+              {submitting === 'in' ? '출근 처리 중…' : 'QR 스캔하고 출근'}
             </button>
             <button
               type="button"
-              className="btn-secondary"
+              className="emp-cta-secondary"
               disabled={submitting !== null}
               onClick={() => void onClock('out')}
             >
               {submitting === 'out' ? '퇴근 처리 중…' : '퇴근하기'}
             </button>
-          </div>
-        </form>
+            <p className="emp-hint">사무실 화면의 QR을 스캔하면 기록됩니다</p>
+          </form>
 
-        {actionError && (
-          <p className="banner banner-error" role="alert">
-            {actionError}
-          </p>
-        )}
-
-        {lastResult && (
-          <div className="banner banner-success" role="status">
-            <p className="success-label">
-              {lastResult.event_type === 'in' ? '출근' : '퇴근'} 완료
+          {actionError && (
+            <p className="banner banner-error" role="alert">
+              {actionError}
             </p>
-            <p className="success-time">{formatChicagoTime(lastResult.recorded_at)}</p>
-            <p className="muted">
-              {lastResult.site_name} · {formatChicagoDateTime(lastResult.recorded_at)}
-            </p>
-          </div>
-        )}
-      </section>
+          )}
+          {lastResult && (
+            <div className="banner banner-success" role="status">
+              <p className="success-label">
+                {lastResult.event_type === 'in' ? '출근' : '퇴근'} 완료
+              </p>
+              <p className="success-time">{formatChicagoTime(lastResult.recorded_at)}</p>
+              <p className="muted">{lastResult.site_name}</p>
+            </div>
+          )}
+        </section>
 
-      <section className="panel panel-spaced">
-        <h2>최근 출결</h2>
-        {eventsLoading && <p className="muted">불러오는 중…</p>}
-        {eventsError && (
-          <p className="banner banner-error" role="alert">
-            {eventsError}
-          </p>
-        )}
-        {!eventsLoading && !eventsError && events.length === 0 && (
-          <p className="muted">출결 기록이 아직 없습니다.</p>
-        )}
-        {events.length > 0 && (
-          <ul className="event-list">
-            {events.map((ev) => (
-              <li key={ev.id}>
-                <span className={`event-type event-${ev.event_type}`}>
-                  {ev.event_type === 'in' ? '출근' : '퇴근'}
-                </span>
-                <span className="event-main">
-                  <strong>{formatChicagoDateTime(ev.recorded_at)}</strong>
-                  <span className="muted">
-                    {ev.site_name ?? 'Site'} · {ev.method}
+        <section>
+          <div className="emp-section-title">이번 주 스케줄</div>
+          <div className="emp-week">
+            {weekDates.map((d, i) => {
+              const slot = weekSlots[d] ?? null
+              const isToday = d === todayDate
+              return (
+                <div key={d} className="emp-daycell">
+                  {isToday ? <b>{weekLabels[i]}</b> : weekLabels[i]}
+                  <span
+                    className={
+                      slot === 'day'
+                        ? 'emp-slot emp-slot-day'
+                        : slot === 'night'
+                          ? 'emp-slot emp-slot-night'
+                          : 'emp-slot emp-slot-off'
+                    }
+                  >
+                    {slotShortLabel(slot)}
                   </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </AppShell>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        <section>
+          <div className="emp-section-title">최근 출결</div>
+          {recentError && (
+            <p className="banner banner-error" role="alert">
+              {recentError}
+            </p>
+          )}
+          {!recentError && recentDays.length === 0 && (
+            <p className="muted">출결 기록이 아직 없습니다.</p>
+          )}
+          {recentDays.map((day) => (
+            <div key={day.workDate} className="emp-row">
+              <div>
+                {formatYmdKoShort(day.workDate)}
+                <small>
+                  {day.clockInHm ? `출근 ${day.clockInHm}` : '출근 —'}
+                  {' · '}
+                  {day.clockOutHm ? `퇴근 ${day.clockOutHm}` : day.open ? '근무중' : '퇴근 —'}
+                </small>
+              </div>
+              <span className={day.open ? 'pill-status pill-warn' : 'pill-status pill-ok'}>
+                {day.open ? '진행중' : '정상'}
+              </span>
+            </div>
+          ))}
+        </section>
+      </div>
+    </EmployeeShell>
   )
 }

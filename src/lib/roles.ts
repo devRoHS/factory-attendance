@@ -8,7 +8,8 @@ export const QR_KIOSK_ROLES: UserRole[] = ['master', 'admin', 'kiosk']
 
 /** Default landing path after login for each role. */
 export function homePathForRole(role: UserRole): string {
-  if (role === 'master' || role === 'admin') return '/admin'
+  // Admin/master land on live status first (not a link-list home).
+  if (role === 'master' || role === 'admin') return '/admin/live'
   if (role === 'kiosk') return '/admin/qr'
   return '/app'
 }

@@ -5,6 +5,7 @@ import { RootRedirect } from './components/RootRedirect'
 import { LoginPage } from './pages/LoginPage'
 import { EmployeeHomePage } from './pages/EmployeeHomePage'
 import { EmployeeSchedulePage } from './pages/EmployeeSchedulePage'
+import { EmployeeHistoryPage } from './pages/EmployeeHistoryPage'
 import { AdminHomePage } from './pages/AdminHomePage'
 import { AdminSchedulePage } from './pages/AdminSchedulePage'
 import { AdminLivePage } from './pages/AdminLivePage'
@@ -34,6 +35,14 @@ export default function App() {
             element={
               <ProtectedRoute role="employee">
                 <EmployeeSchedulePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/history"
+            element={
+              <ProtectedRoute role="employee">
+                <EmployeeHistoryPage />
               </ProtectedRoute>
             }
           />

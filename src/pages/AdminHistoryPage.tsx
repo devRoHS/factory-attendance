@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
-import { useAuth } from '../contexts/AuthContext'
+import { AdminShell } from '../components/AdminShell'
 import {
   listActiveEmployees,
   listAdminHistory,
@@ -9,12 +8,10 @@ import {
 } from '../lib/attendance'
 import { listActiveCrews } from '../lib/schedule'
 import { listActiveSites } from '../lib/clock'
-import { roleLabelKo } from '../lib/roles'
 import { addDaysYmd, chicagoTodayYmd, formatChicagoDateTime } from '../lib/time'
 import { APP_TIMEZONE, type Crew, type Site } from '../types/database'
 
 export function AdminHistoryPage() {
-  const { profile } = useAuth()
   const today = chicagoTodayYmd()
   const [fromYmd, setFromYmd] = useState(() => addDaysYmd(today, -6))
   const [toYmd, setToYmd] = useState(today)
@@ -74,7 +71,7 @@ export function AdminHistoryPage() {
   async function onSearch(e?: FormEvent) {
     e?.preventDefault()
     if (fromYmd > toYmd) {
-      setError('From date must be on or before To date.')
+      setError('시작일은 종료일 이전이어야 합니다.')
       return
     }
     setLoading(true)
@@ -96,11 +93,7 @@ export function AdminHistoryPage() {
   }
 
   return (
-    <AppShell title="이력" roleLabel={roleLabelKo(profile?.role)}>
-      <p className="back-link">
-        <Link to="/admin">← 관리자 홈</Link>
-      </p>
-
+    <AdminShell>
       <section className="panel">
         <h2>출결 이력</h2>
         <p className="muted">
@@ -111,17 +104,17 @@ export function AdminHistoryPage() {
 
         <form className="filter-grid" onSubmit={(e) => void onSearch(e)}>
           <label>
-            From (CT)
+            시작 (CT)
             <input type="date" value={fromYmd} onChange={(e) => setFromYmd(e.target.value)} required />
           </label>
           <label>
-            To (CT)
+            종료 (CT)
             <input type="date" value={toYmd} onChange={(e) => setToYmd(e.target.value)} required />
           </label>
           <label>
-            Employee
+            직원
             <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
-              <option value="">All employees</option>
+              <option value="">전체 직원</option>
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.full_name}
@@ -130,9 +123,9 @@ export function AdminHistoryPage() {
             </select>
           </label>
           <label>
-            Crew
+            조
             <select value={crewId} onChange={(e) => setCrewId(e.target.value)}>
-              <option value="">All crews</option>
+              <option value="">전체 조</option>
               {crews.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -141,9 +134,9 @@ export function AdminHistoryPage() {
             </select>
           </label>
           <label>
-            Site
+            현장
             <select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-              <option value="">All sites</option>
+              <option value="">전체 현장</option>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -153,7 +146,7 @@ export function AdminHistoryPage() {
           </label>
           <div className="filter-actions">
             <button type="submit" className="btn-primary" disabled={loading}>
-              {loading ? 'Loading…' : 'Search'}
+              {loading ? '불러오는 중…' : '검색'}
             </button>
           </div>
         </form>
@@ -165,7 +158,7 @@ export function AdminHistoryPage() {
         )}
 
         {!loading && rows.length === 0 && !error && (
-          <p className="muted">No events in this range.</p>
+          <p className="muted">이 기간에 기록이 없습니다.</p>
         )}
 
         {rows.length > 0 && (
@@ -173,12 +166,12 @@ export function AdminHistoryPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th scope="col">When (CT)</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Employee</th>
-                  <th scope="col">Crew</th>
-                  <th scope="col">Site</th>
-                  <th scope="col">Method</th>
+                  <th scope="col">시각 (CT)</th>
+                  <th scope="col">구분</th>
+                  <th scope="col">직원</th>
+                  <th scope="col">조</th>
+                  <th scope="col">현장</th>
+                  <th scope="col">방법</th>
                 </tr>
               </thead>
               <tbody>
@@ -186,12 +179,14 @@ export function AdminHistoryPage() {
                   <tr key={row.id}>
                     <td>{formatChicagoDateTime(row.recorded_at)}</td>
                     <td>
-                      <span className={`event-type event-${row.event_type}`}>{row.event_type}</span>
+                      <span className={`event-type event-${row.event_type}`}>
+                        {row.event_type === 'in' ? '출근' : '퇴근'}
+                      </span>
                     </td>
                     <td>{row.employee_name}</td>
                     <td>{row.crew_name ?? <span className="muted">—</span>}</td>
                     <td>{row.site_name ?? <span className="muted">—</span>}</td>
-                    <td>{row.method}</td>
+                    <td>{row.method === 'qr' ? 'QR' : '수동'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -199,6 +194,6 @@ export function AdminHistoryPage() {
           </div>
         )}
       </section>
-    </AppShell>
+    </AdminShell>
   )
 }
