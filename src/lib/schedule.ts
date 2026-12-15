@@ -245,15 +245,23 @@ export async function getMyWeekSchedule(
 }
 
 export function slotLabel(slot: ShiftSlot | null | undefined): string {
-  if (!slot) return 'Not set'
-  if (slot === 'day') return 'Day'
-  if (slot === 'night') return 'Night'
-  return 'Off'
+  if (!slot) return '미정'
+  if (slot === 'day') return '주간'
+  if (slot === 'night') return '야간'
+  return '휴무'
+}
+
+/** Short badge letter for week strip (주/야/휴). */
+export function slotShortLabel(slot: ShiftSlot | null | undefined): string {
+  if (slot === 'day') return '주'
+  if (slot === 'night') return '야'
+  if (slot === 'off') return '휴'
+  return '—'
 }
 
 export function slotHoursLabel(slot: ShiftSlot | null | undefined): string {
-  if (slot === 'day') return '06:00–18:00 CT'
-  if (slot === 'night') return '18:00–06:00 CT (+1 day)'
-  if (slot === 'off') return 'Off'
-  return 'No assignment yet'
+  if (slot === 'day') return '06:00 – 18:00'
+  if (slot === 'night') return '18:00 – 06:00'
+  if (slot === 'off') return '휴무'
+  return '배정 없음'
 }

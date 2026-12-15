@@ -102,13 +102,13 @@ function deriveLiveStatus(
 export function liveStatusLabel(status: LiveClockStatus): string {
   switch (status) {
     case 'clocked_in':
-      return 'Clocked in'
+      return '근무중'
     case 'clocked_out':
-      return 'Clocked out'
+      return '퇴근'
     case 'not_in':
-      return 'Not in'
+      return '미출근'
     case 'off':
-      return 'Off'
+      return '휴무'
   }
 }
 

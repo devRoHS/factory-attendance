@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
+import { AdminShell } from '../components/AdminShell'
 import { useAuth } from '../contexts/AuthContext'
-import { canWriteAdmin, roleLabelKo } from '../lib/roles'
+import { canWriteAdmin } from '../lib/roles'
 import {
   listActiveCrews,
   listShiftAssignmentsInRange,
@@ -28,9 +27,9 @@ function cellKey(crewId: string, workDate: string): string {
 
 const SLOT_OPTIONS: { value: '' | ShiftSlot; label: string }[] = [
   { value: '', label: '—' },
-  { value: 'day', label: 'Day' },
-  { value: 'night', label: 'Night' },
-  { value: 'off', label: 'Off' },
+  { value: 'day', label: '주간' },
+  { value: 'night', label: '야간' },
+  { value: 'off', label: '휴무' },
 ]
 
 export function AdminSchedulePage() {
@@ -181,16 +180,12 @@ export function AdminSchedulePage() {
   }
 
   return (
-    <AppShell title="스케줄" roleLabel={roleLabelKo(profile?.role)}>
-      <p className="back-link">
-        <Link to="/admin">← 관리자 홈</Link>
-      </p>
-
+    <AdminShell>
       <section className="panel">
         <h2>조별 주간 편집</h2>
         <p className="muted">
-          각 조 × 날짜를 Day ({SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}), Night (
-          {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end} +1일), 또는 Off로 지정합니다. 달력:{' '}
+          각 조 × 날짜를 주간 ({SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}), 야간 (
+          {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end} +1일), 또는 휴무로 지정합니다. 달력:{' '}
           <strong>{APP_TIMEZONE}</strong>. 자동 순환 없음 — 저장 시 게시됩니다.
           {!canWrite && (
             <>
@@ -320,6 +315,6 @@ export function AdminSchedulePage() {
           </div>
         )}
       </section>
-    </AppShell>
+    </AdminShell>
   )
 }

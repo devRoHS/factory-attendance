@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
+import { AdminShell } from '../components/AdminShell'
 import { useAuth } from '../contexts/AuthContext'
 import {
   createStaffAccount,
@@ -10,7 +10,7 @@ import {
   type ProvisionableRole,
   type StaffDirectoryRow,
 } from '../lib/employees'
-import { canWriteAdmin, roleLabelKo } from '../lib/roles'
+import { canWriteAdmin } from '../lib/roles'
 import { APP_TIMEZONE } from '../types/database'
 
 function directoryRoleLabel(role: string): string {
@@ -95,11 +95,7 @@ export function AdminEmployeesPage() {
   }
 
   return (
-    <AppShell title="계정" roleLabel={roleLabelKo(profile?.role)}>
-      <p className="back-link">
-        <Link to="/admin">← 관리자 홈</Link>
-      </p>
-
+    <AdminShell>
       {canWrite ? (
         <section className="panel">
           <h2>계정 만들기</h2>
@@ -340,6 +336,6 @@ export function AdminEmployeesPage() {
           </div>
         )}
       </section>
-    </AppShell>
+    </AdminShell>
   )
 }

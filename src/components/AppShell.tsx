@@ -33,7 +33,7 @@ export function AppShell({ title, roleLabel, children }: AppShellProps) {
     <div className="shell">
       <header className="shell-header">
         <div>
-          <p className="brand-inline">Factory Attendance</p>
+          <p className="brand-inline">출결 관리</p>
           <h1>{title}</h1>
         </div>
         <div className="shell-meta">

@@ -1,29 +1,33 @@
 :root {
   color-scheme: light;
-  --bg: #e8eef2;
-  --bg-accent: #d5e0e8;
-  --surface: #f7fafc;
-  --ink: #1a2330;
-  --muted: #5c6b7a;
-  --line: #c5d0da;
-  --accent: #0f5c4c;
-  --accent-ink: #f4fffb;
-  --warn-bg: #fff6e5;
-  --warn-ink: #6b4e00;
-  --error-bg: #fdecea;
-  --error-ink: #8a1f1f;
-  --radius: 10px;
-  --font-sans: 'Source Sans 3', 'Segoe UI', sans-serif;
-  --font-display: 'IBM Plex Sans', 'Source Sans 3', sans-serif;
-  /* weights: 400/600/700 loaded from Google Fonts */
+  /* HakSeung sample palette */
+  --bg: #f6f7f9;
+  --bg-accent: #eceff3;
+  --surface: #ffffff;
+  --ink: #14202b;
+  --muted: #5b6773;
+  --line: #dde2e8;
+  --line-soft: #e4e8ed;
+  --accent: #0f5c5c;
+  --accent-ink: #ffffff;
+  --warn-bg: #fdecc8;
+  --warn-ink: #7a4a00;
+  --error-bg: #fbe4e1;
+  --error-ink: #8a1c12;
+  --ok-bg: #e3f3ea;
+  --ok-ink: #14532d;
+  --night-bg: #dce6f7;
+  --night-ink: #1d3a6b;
+  --day-bg: #fff3d6;
+  --day-ink: #6b4500;
+  --radius: 14px;
+  --font-sans: 'Noto Sans KR', system-ui, sans-serif;
+  --font-display: 'Noto Sans KR', system-ui, sans-serif;
   font-family: var(--font-sans);
   line-height: 1.45;
   font-weight: 400;
   color: var(--ink);
-  background:
-    radial-gradient(1200px 600px at 10% -10%, #c9dae6 0%, transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, #b7cfc6 0%, transparent 50%),
-    var(--bg);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -87,7 +91,8 @@ code {
 }
 
 .brand {
-  font-size: 1.35rem;
+  font-size: 1.15rem;
+  line-height: 1.35;
 }
 
 .brand-inline {
@@ -970,4 +975,540 @@ h3 {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* —— Shared status pills (sample) —— */
+.pill-status {
+  display: inline-block;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pill-ok {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+.pill-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.pill-absent {
+  background: var(--error-bg);
+  color: var(--error-ink);
+}
+
+.pill-off {
+  background: var(--bg-accent);
+  color: var(--muted);
+}
+
+.session-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.btn-linkish {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.btn-linkish.btn-primary {
+  color: var(--accent-ink);
+}
+
+.btn-linkish.btn-secondary {
+  color: var(--ink);
+}
+
+/* —— Employee shell (mobile sample) —— */
+.emp-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.emp-shell-top {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.5rem 1rem 0;
+}
+
+.emp-shell-main {
+  flex: 1;
+  overflow: auto;
+  padding-bottom: 0.5rem;
+}
+
+.emp-page {
+  padding: 12px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.emp-greeting .emp-date {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.emp-greeting h1,
+.emp-page-title {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.emp-page-title {
+  margin: 0;
+}
+
+.emp-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+}
+
+.emp-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.emp-card-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.emp-card-value {
+  font-size: 22px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.emp-clock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emp-token-label {
+  font-size: 13px;
+}
+
+.emp-cta {
+  width: 100%;
+  height: 56px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.emp-cta:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.emp-cta-secondary {
+  width: 100%;
+  height: 48px;
+  border: 1px solid #c7ced6;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.emp-cta-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.emp-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.emp-section-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.emp-week {
+  display: flex;
+  gap: 6px;
+}
+
+.emp-daycell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.emp-daycell b {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.emp-slot {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  padding: 10px 0;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.emp-slot-day {
+  background: var(--day-bg);
+  color: var(--day-ink);
+}
+
+.emp-slot-night {
+  background: var(--night-bg);
+  color: var(--night-ink);
+}
+
+.emp-slot-off {
+  background: var(--bg-accent);
+  color: var(--muted);
+}
+
+.emp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 14px;
+  color: var(--ink);
+  gap: 10px;
+}
+
+.emp-row small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.emp-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.emp-month-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #c7ced6;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.emp-month-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.emp-stat-row {
+  display: flex;
+  gap: 10px;
+}
+
+.emp-stat-card {
+  flex: 1;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 12px;
+}
+
+.emp-stat-card small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.emp-stat-card b {
+  display: block;
+  font-size: 22px;
+  margin-top: 2px;
+}
+
+.emp-footnote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.emp-tabbar {
+  display: flex;
+  border-top: 1px solid var(--line);
+  background: #fff;
+  position: sticky;
+  bottom: 0;
+}
+
+.emp-tab {
+  flex: 1;
+  height: 64px;
+  background: none;
+  border: 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+}
+
+.emp-tab-active {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* —— Admin shell (desktop sample tabs) —— */
+.adm-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.adm-topnav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 24px;
+  min-height: 64px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.adm-brand {
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.adm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: stretch;
+}
+
+.adm-tab {
+  background: none;
+  border: 0;
+  padding: 0 8px;
+  height: 64px;
+  font-size: 14px;
+  color: #46515c;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 3px solid transparent;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.adm-tab-active {
+  font-weight: 700;
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.adm-topnav-meta {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  font-size: 14px;
+}
+
+.adm-role {
+  color: var(--muted);
+}
+
+.adm-user {
+  font-size: 13px;
+}
+
+.adm-shell-main {
+  flex: 1;
+  width: min(1216px, 100%);
+  margin: 0 auto;
+  padding: 28px 24px 40px;
+  box-sizing: border-box;
+}
+
+.adm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.adm-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.adm-page-head h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.adm-page-head .muted {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.adm-page-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-page-actions .btn-secondary,
+.adm-page-actions .btn-primary,
+.adm-page-actions .btn-linkish {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.adm-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.adm-stat-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px;
+}
+
+.adm-stat-card small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.adm-stat-card b {
+  display: block;
+  font-size: 32px;
+  margin-top: 4px;
+  color: var(--ink);
+}
+
+.adm-table-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.adm-table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.adm-grid-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1.2fr 1.2fr 0.8fr 0.9fr 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 14px;
+  color: var(--ink);
+  min-width: 860px;
+}
+
+.adm-grid-head {
+  background: #f0f2f5;
+  border-top: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #46515c;
+}
+
+@media (max-width: 900px) {
+  .adm-stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .adm-tab {
+    height: 48px;
+    font-size: 13px;
+  }
+
+  .adm-topnav {
+    padding: 8px 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .adm-stat-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .emp-shell {
+    max-width: none;
+  }
 }

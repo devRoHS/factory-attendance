@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
+import { AdminShell } from '../components/AdminShell'
 import { useAuth } from '../contexts/AuthContext'
 import { listActiveSites, mintQrToken } from '../lib/clock'
 import {
@@ -345,15 +345,8 @@ export function QrKioskPage() {
     )
   }
 
-  return (
-    <AppShell
-      title="QR 키오스크"
-      roleLabel={
-        kioskOnly
-          ? roleLabelKo('kiosk')
-          : `${roleLabelKo(profile?.role)} · 키오스크`
-      }
-    >
+  const setup = (
+    <>
       <section className="panel panel-kiosk">
         <h2>입구 폰 키오스크</h2>
         <p>
@@ -368,8 +361,7 @@ export function QrKioskPage() {
           </p>
         ) : (
           <p className="muted">
-            <Link to="/admin">관리자 홈</Link>으로 돌아가기. 입구 폰에는 전용{' '}
-            <code>kiosk</code> Auth 사용자를 권장합니다 (README).
+            입구 폰에는 전용 <code>kiosk</code> Auth 사용자를 권장합니다 (README).
             {!canMint && (
               <>
                 {' '}
@@ -495,12 +487,22 @@ export function QrKioskPage() {
               </button>
             </div>
             <p className="muted">
-              Employee paste on <code>/app</code>, or open the deep link above
-              while signed in.
+              직원은 <code>/app</code>에 토큰을 붙여 넣거나, 로그인 상태에서 위
+              딥링크를 엽니다.
             </p>
           </div>
         )}
       </section>
-    </AppShell>
+    </>
   )
+
+  if (kioskOnly) {
+    return (
+      <AppShell title="QR 키오스크" roleLabel={roleLabelKo('kiosk')}>
+        {setup}
+      </AppShell>
+    )
+  }
+
+  return <AdminShell>{setup}</AdminShell>
 }

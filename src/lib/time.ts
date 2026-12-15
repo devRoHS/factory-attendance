@@ -47,6 +47,58 @@ export function formatChicagoTime(iso: string): string {
   return `${ctTime.format(new Date(iso))} CT`
 }
 
+const koWeekdayLong = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일']
+const koWeekdayShort = ['일', '월', '화', '수', '목', '금', '토']
+
+/** Korean long date for a CT calendar day, e.g. "1월 5일 화요일". */
+export function formatYmdKoLong(ymd: string): string {
+  const { y: _y, m, d } = parseYmd(ymd)
+  const dow = new Date(Date.UTC(_y, m - 1, d)).getUTCDay()
+  return `${m}월 ${d}일 ${koWeekdayLong[dow]}`
+}
+
+/** Korean month heading, e.g. "2027년 1월". */
+export function formatYearMonthKo(year: number, month: number): string {
+  return `${year}년 ${month}월`
+}
+
+/** Short day row label, e.g. "12/29 화". */
+export function formatYmdKoShort(ymd: string): string {
+  const { y: _y, m, d } = parseYmd(ymd)
+  const dow = new Date(Date.UTC(_y, m - 1, d)).getUTCDay()
+  return `${m}/${d} ${koWeekdayShort[dow]}`
+}
+
+/** Mon–Sun short weekday labels (Korean). */
+export function weekdayShortKoFromMonday(): string[] {
+  return ['월', '화', '수', '목', '금', '토', '일']
+}
+
+/** First day of month containing ymd (YYYY-MM-DD). */
+export function startOfMonthYmd(ymd: string): string {
+  const { y, m } = parseYmd(ymd)
+  return `${y}-${String(m).padStart(2, '0')}-01`
+}
+
+/** Add calendar months to a YYYY-MM-DD (clamps to day 1 of target month). */
+export function addMonthsYmd(ymd: string, months: number): string {
+  const { y, m } = parseYmd(ymd)
+  const dt = new Date(Date.UTC(y, m - 1 + months, 1))
+  const yy = dt.getUTCFullYear()
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0')
+  return `${yy}-${mm}-01`
+}
+
+/** Last calendar day of the month containing ymd. */
+export function endOfMonthYmd(ymd: string): string {
+  const { y, m } = parseYmd(ymd)
+  const dt = new Date(Date.UTC(y, m, 0))
+  const yy = dt.getUTCFullYear()
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(dt.getUTCDate()).padStart(2, '0')
+  return `${yy}-${mm}-${dd}`
+}
+
 /** Today's calendar date in America/Chicago as YYYY-MM-DD. */
 export function chicagoTodayYmd(): string {
   return ctYmd.format(new Date())
@@ -179,6 +231,12 @@ export function chicagoDayBoundsIso(ymd: string): { startIso: string; endExclusi
 /** Calendar YYYY-MM-DD of an instant in America/Chicago. */
 export function chicagoYmdFromIso(iso: string): string {
   return ctYmd.format(new Date(iso))
+}
+
+/** HH:mm in America/Chicago (24h). */
+export function formatChicagoHm(iso: string): string {
+  const parts = chicagoParts(new Date(iso))
+  return `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`
 }
 
 /** Duration between two ISO timestamps in decimal hours (1 decimal). */

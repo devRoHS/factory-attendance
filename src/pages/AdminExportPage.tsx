@@ -1,7 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
-import { useAuth } from '../contexts/AuthContext'
+import { AdminShell } from '../components/AdminShell'
 import {
   buildExportFromFilters,
   downloadTextFile,
@@ -11,12 +9,10 @@ import {
 } from '../lib/attendance'
 import { listActiveCrews } from '../lib/schedule'
 import { listActiveSites } from '../lib/clock'
-import { roleLabelKo } from '../lib/roles'
 import { addDaysYmd, chicagoTodayYmd, formatChicagoDateTime } from '../lib/time'
 import { APP_TIMEZONE, type Crew, type Site } from '../types/database'
 
 export function AdminExportPage() {
-  const { profile } = useAuth()
   const today = chicagoTodayYmd()
   const [fromYmd, setFromYmd] = useState(() => addDaysYmd(today, -6))
   const [toYmd, setToYmd] = useState(today)
@@ -57,7 +53,7 @@ export function AdminExportPage() {
   async function onPreview(e?: FormEvent) {
     e?.preventDefault()
     if (fromYmd > toYmd) {
-      setError('From date must be on or before To date.')
+      setError('시작일은 종료일 이전이어야 합니다.')
       return
     }
     setLoading(true)
@@ -95,15 +91,11 @@ export function AdminExportPage() {
     }
     const filename = `attendance_${fromYmd}_${toYmd}.csv`
     downloadTextFile(filename, csv)
-    setStatus(`Downloaded ${filename} (UTF-8 CSV — opens in Excel).`)
+    setStatus(`${filename} 다운로드 완료 (UTF-8 CSV · 엑셀에서 열 수 있음).`)
   }
 
   return (
-    <AppShell title="내보내기" roleLabel={roleLabelKo(profile?.role)}>
-      <p className="back-link">
-        <Link to="/admin">← 관리자 홈</Link>
-      </p>
-
+    <AdminShell>
       <section className="panel">
         <h2>엑셀 / CSV 내보내기</h2>
         <p className="muted">
@@ -114,17 +106,17 @@ export function AdminExportPage() {
 
         <form className="filter-grid" onSubmit={(e) => void onPreview(e)}>
           <label>
-            From (CT)
+            시작 (CT)
             <input type="date" value={fromYmd} onChange={(e) => setFromYmd(e.target.value)} required />
           </label>
           <label>
-            To (CT)
+            종료 (CT)
             <input type="date" value={toYmd} onChange={(e) => setToYmd(e.target.value)} required />
           </label>
           <label>
-            Employee
+            직원
             <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
-              <option value="">All employees</option>
+              <option value="">전체 직원</option>
               {employees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.full_name}
@@ -133,9 +125,9 @@ export function AdminExportPage() {
             </select>
           </label>
           <label>
-            Crew
+            조
             <select value={crewId} onChange={(e) => setCrewId(e.target.value)}>
-              <option value="">All crews</option>
+              <option value="">전체 조</option>
               {crews.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -144,9 +136,9 @@ export function AdminExportPage() {
             </select>
           </label>
           <label>
-            Site
+            현장
             <select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-              <option value="">All sites</option>
+              <option value="">전체 현장</option>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -156,7 +148,7 @@ export function AdminExportPage() {
           </label>
           <div className="filter-actions btn-row">
             <button type="submit" className="btn-secondary" disabled={loading}>
-              {loading ? 'Building…' : 'Preview'}
+              {loading ? '작성 중…' : '미리보기'}
             </button>
             <button
               type="button"
@@ -164,7 +156,7 @@ export function AdminExportPage() {
               disabled={loading || !csv}
               onClick={onDownload}
             >
-              Download CSV
+              CSV 다운로드
             </button>
           </div>
         </form>
@@ -182,16 +174,16 @@ export function AdminExportPage() {
 
         {summary.length > 0 && (
           <>
-            <h3>Hours summary</h3>
+            <h3>시간 요약</h3>
             <div className="data-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th scope="col">Employee</th>
-                    <th scope="col">Crew</th>
-                    <th scope="col">Paired shifts</th>
-                    <th scope="col">Total hours</th>
-                    <th scope="col">Open punches</th>
+                    <th scope="col">직원</th>
+                    <th scope="col">조</th>
+                    <th scope="col">완료 근무</th>
+                    <th scope="col">총 시간</th>
+                    <th scope="col">미퇴근</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -212,17 +204,17 @@ export function AdminExportPage() {
 
         {pairs.length > 0 && (
           <>
-            <h3>In/out detail</h3>
+            <h3>출퇴근 상세</h3>
             <div className="data-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th scope="col">Employee</th>
-                    <th scope="col">Work date</th>
-                    <th scope="col">In (CT)</th>
-                    <th scope="col">Out (CT)</th>
-                    <th scope="col">Hours</th>
-                    <th scope="col">Open</th>
+                    <th scope="col">직원</th>
+                    <th scope="col">근무일</th>
+                    <th scope="col">출근 (CT)</th>
+                    <th scope="col">퇴근 (CT)</th>
+                    <th scope="col">시간</th>
+                    <th scope="col">미퇴근</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -239,7 +231,7 @@ export function AdminExportPage() {
                         )}
                       </td>
                       <td>{p.hours == null ? <span className="muted">—</span> : p.hours}</td>
-                      <td>{p.open ? 'yes' : 'no'}</td>
+                      <td>{p.open ? '예' : '아니오'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -248,6 +240,6 @@ export function AdminExportPage() {
           </>
         )}
       </section>
-    </AppShell>
+    </AdminShell>
   )
 }

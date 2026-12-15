@@ -28,8 +28,9 @@ function safeNextPath(raw: string | null, role: UserRole): string {
     return decoded
   }
 
-  // master | admin desk
-  if (decoded.startsWith('/app')) return '/admin'
+  // master | admin desk — land on live status, not a link list
+  if (decoded.startsWith('/app')) return '/admin/live'
+  if (decoded === '/admin') return '/admin/live'
   return decoded
 }
 
@@ -47,7 +48,7 @@ export function LoginPage() {
     return (
       <main className="page page-login">
         <div className="login-panel">
-          <p className="muted">Loading…</p>
+          <p className="muted">불러오는 중…</p>
         </div>
       </main>
     )
