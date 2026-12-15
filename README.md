@@ -252,7 +252,7 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 
 1. Sign in as **master** or **admin** → **실시간 현황** (`/admin/live`).
 2. Confirm today’s CT date and each active crew with today’s slot (Day / Night / Off / Not set).
-3. Members show **근무중** / **미출근** / **퇴근** (or **휴무** when the crew is Off) from events inside the slot window.
+3. Members show **근무중** / **미출근** / **퇴근** (or **휴무** when the crew is Off). Assigned Day/Night shifts mark **지각** when the first clock-in is more than 10 minutes after 06:00 (day) or 18:00 (night) CT.
 4. **데스크 출퇴근**: select employee (or **선택** on a row), optional site, edit **기록 시각 (CT)** (defaults to now), then **출근** or **퇴근**. Writes `attendance_events` with `method=manual` and `event_type` in/out (same types as QR).
 5. Requires migration `20251215000009_desk_punch_rls.sql` so **admin** (and master) can insert manual rows.
 6. Click **새로고침** after an employee clocks in/out on `/app` or after a desk punch.
@@ -267,7 +267,8 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 
 1. Open **Excel / CSV export** (`/admin/export`).
 2. Choose the same period/filters → **Preview** (hours summary + in/out pairs).
-3. **Download CSV** — UTF-8 with BOM; open in Excel. Open punches (in without out) show blank hours.
+3. Hours summary includes **지각횟수** (late count): clock-in more than 10 minutes after the assigned shift start (Day 06:00 / Night 18:00 CT).
+4. **Download CSV** — UTF-8 with BOM; open in Excel. Open punches (in without out) show blank hours in the detail section.
 
 Employees never see these admin routes (ProtectedRoute + RLS).
 

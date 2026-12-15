@@ -131,10 +131,6 @@ export function AdminExportPage() {
     <AdminShell>
       <section className="panel">
         <h2>엑셀 / CSV 내보내기</h2>
-        <p className="muted">
-          기간별 직원 출퇴근 쌍·시간 요약. UTF-8 CSV(엑셀 호환)로 다운로드합니다.
-          퇴근 없는 출근은 시간 칸이 비어 있습니다.
-        </p>
 
         <form className="filter-grid" onSubmit={(e) => void onPreview(e)}>
           <div className="filter-month-presets">
@@ -257,7 +253,7 @@ export function AdminExportPage() {
                     <th scope="col">조</th>
                     <th scope="col">완료 근무</th>
                     <th scope="col">총 시간</th>
-                    <th scope="col">미퇴근</th>
+                    <th scope="col">지각횟수</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -267,7 +263,7 @@ export function AdminExportPage() {
                       <td>{s.crewName ?? <span className="muted">—</span>}</td>
                       <td>{s.pairCount}</td>
                       <td>{s.totalHours}</td>
-                      <td>{s.openPunches}</td>
+                      <td>{s.lateCount}</td>
                     </tr>
                   ))}
                 </tbody>
