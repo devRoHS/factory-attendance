@@ -1726,6 +1726,12 @@ h3 {
   margin-top: 0.75rem;
 }
 
+.desk-punch-datetime {
+  /* Korean datetime-local needs room for date + 오전/오후 + time */
+  grid-column: span 2;
+  min-width: min(100%, 22rem);
+}
+
 .desk-punch-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -1735,11 +1741,53 @@ h3 {
   align-items: center;
 }
 
+.desk-punch-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  margin: 0.35rem 0 0.15rem;
+}
+
+.desk-punch-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.desk-punch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  height: 32px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.desk-punch-chip:hover {
+  border-color: var(--accent);
+}
+
 .desk-punch-pick {
   height: 34px;
   padding: 0 12px;
   font-size: 13px;
   border-radius: 8px;
+}
+
+.desk-punch-pick-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, white);
+  font-weight: 600;
 }
 
 .desk-punch-panel input[type='datetime-local'] {
@@ -1750,6 +1798,7 @@ h3 {
   background: #fff;
   color: var(--ink);
   width: 100%;
+  min-width: 18.5rem;
   box-sizing: border-box;
 }
 

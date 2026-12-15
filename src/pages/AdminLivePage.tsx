@@ -37,6 +37,7 @@ function statusClass(status: LiveClockStatus): string {
 }
 
 type FlatRow = LiveMemberRow & {
+  crewId: string
   crewName: string
   slot: LiveCrewGroup['slot']
 }
@@ -52,7 +53,7 @@ export function AdminLivePage() {
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null)
 
   const [sites, setSites] = useState<Site[]>([])
-  const [employeeId, setEmployeeId] = useState('')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [siteId, setSiteId] = useState('')
   const [recordedLocal, setRecordedLocal] = useState(() => chicagoNowDatetimeLocal())
   const [punching, setPunching] = useState<AttendanceEventType | null>(null)
@@ -96,14 +97,16 @@ export function AdminLivePage() {
     }
   }, [allowPunch])
 
-  async function refreshLive() {
-    setLoading(true)
-    setError(null)
+  async function refreshLive(opts?: { soft?: boolean }) {
+    if (!opts?.soft) {
+      setLoading(true)
+      setError(null)
+    }
     const { data, error: loadError } = await loadLiveStatus(workDate)
-    setLoading(false)
+    if (!opts?.soft) setLoading(false)
     if (loadError) {
       setError(loadError)
-      setGroups([])
+      if (!opts?.soft) setGroups([])
       return
     }
     setGroups(data)
@@ -114,11 +117,42 @@ export function AdminLivePage() {
     await refreshLive()
   }
 
+  function toggleSelected(employeeId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(employeeId)
+        ? prev.filter((id) => id !== employeeId)
+        : [...prev, employeeId],
+    )
+    setPunchError(null)
+    setPunchOk(null)
+  }
+
+  function addSelected(employeeId: string) {
+    if (!employeeId) return
+    setSelectedIds((prev) =>
+      prev.includes(employeeId) ? prev : [...prev, employeeId],
+    )
+    setPunchError(null)
+    setPunchOk(null)
+  }
+
+  function removeSelected(employeeId: string) {
+    setSelectedIds((prev) => prev.filter((id) => id !== employeeId))
+    setPunchError(null)
+    setPunchOk(null)
+  }
+
+  function clearSelected() {
+    setSelectedIds([])
+    setPunchError(null)
+    setPunchOk(null)
+  }
+
   async function onPunch(eventType: AttendanceEventType) {
     setPunchError(null)
     setPunchOk(null)
-    if (!employeeId) {
-      setPunchError('직원을 선택하세요.')
+    if (selectedIds.length === 0) {
+      setPunchError('직원을 선택하세요. (표에서 여러 명 선택 가능)')
       return
     }
     if (!siteId) {
@@ -138,35 +172,56 @@ export function AdminLivePage() {
       return
     }
 
-    const name =
-      flat.find((m) => m.employeeId === employeeId)?.fullName ?? '선택한 직원'
     const label = eventType === 'in' ? '출근' : '퇴근'
+    const nameById = new Map(flat.map((m) => [m.employeeId, m.fullName]))
 
     setPunching(eventType)
-    const { data, error: saveError } = await recordDeskPunch({
-      employeeId,
-      siteId,
-      eventType,
-      recordedAtIso,
-      adminNote: '데스크 수동 기록',
-    })
+    const results = await Promise.all(
+      selectedIds.map((employeeId) =>
+        recordDeskPunch({
+          employeeId,
+          siteId,
+          eventType,
+          recordedAtIso,
+          adminNote: '데스크 수동 기록',
+        }).then((res) => ({ employeeId, ...res })),
+      ),
+    )
     setPunching(null)
 
-    if (saveError) {
-      setPunchError(saveError)
+    const failed = results.filter((r) => r.error)
+    const ok = results.filter((r) => !r.error)
+
+    if (failed.length > 0 && ok.length === 0) {
+      setPunchError(failed[0]?.error ?? '기록에 실패했습니다.')
       return
     }
 
+    if (failed.length > 0) {
+      const failNames = failed
+        .map((r) => nameById.get(r.employeeId) ?? r.employeeId.slice(0, 8))
+        .join(', ')
+      setPunchError(`${failNames} 기록 실패: ${failed[0]?.error}`)
+    }
+
+    const okNames = ok
+      .map((r) => nameById.get(r.employeeId) ?? r.employeeId.slice(0, 8))
+      .join(', ')
+    const sampleIso = ok[0]?.data?.recorded_at ?? recordedAtIso
     setPunchOk(
-      `${name} · ${label} 기록됨 (${formatChicagoDateTime(data?.recorded_at ?? recordedAtIso)})`,
+      ok.length === 1
+        ? `${okNames} · ${label} 기록됨 (${formatChicagoDateTime(sampleIso)})`
+        : `${ok.length}명 ${label} 기록됨 · ${okNames} (${formatChicagoDateTime(sampleIso)})`,
     )
     setRecordedLocal(chicagoNowDatetimeLocal())
-    await refreshLive()
+    // Soft refresh keeps the table mounted so status updates in place.
+    await refreshLive({ soft: true })
   }
 
   const flat: FlatRow[] = groups.flatMap((g) =>
     g.members.map((m) => ({
       ...m,
+      crewId: g.crew.id,
       crewName: g.crew.name,
       slot: g.slot,
     })),
@@ -188,6 +243,10 @@ export function AdminLivePage() {
     .filter(
       (m, i, arr) => arr.findIndex((x) => x.employeeId === m.employeeId) === i,
     )
+
+  const selectedNames = selectedIds.map(
+    (id) => employeeOptions.find((m) => m.employeeId === id)?.fullName ?? id.slice(0, 8),
+  )
 
   return (
     <AdminShell>
@@ -237,24 +296,26 @@ export function AdminLivePage() {
         {allowPunch && (
           <section className="panel desk-punch-panel" aria-labelledby="desk-punch-heading">
             <h2 id="desk-punch-heading">데스크 출퇴근</h2>
-            <p className="muted">직원 선택 후 출근·퇴근을 기록합니다.</p>
+            <p className="muted">
+              표에서 여러 명을 선택하거나 아래에서 추가한 뒤 출근·퇴근을 기록합니다.
+            </p>
 
             <div className="filter-grid desk-punch-grid">
               <label>
-                직원
+                직원 추가
                 <select
-                  value={employeeId}
+                  value=""
                   onChange={(e) => {
-                    setEmployeeId(e.target.value)
-                    setPunchError(null)
-                    setPunchOk(null)
+                    addSelected(e.target.value)
+                    e.target.value = ''
                   }}
                 >
-                  <option value="">직원 선택…</option>
+                  <option value="">직원 추가…</option>
                   {employeeOptions.map((m) => (
                     <option key={m.employeeId} value={m.employeeId}>
                       {m.fullName}
                       {m.crewName ? ` · ${m.crewName}` : ''}
+                      {selectedIds.includes(m.employeeId) ? ' ✓' : ''}
                     </option>
                   ))}
                 </select>
@@ -277,7 +338,7 @@ export function AdminLivePage() {
                   )}
                 </select>
               </label>
-              <label>
+              <label className="desk-punch-datetime">
                 기록 시각 (CT)
                 <input
                   type="datetime-local"
@@ -300,7 +361,11 @@ export function AdminLivePage() {
                   disabled={punching !== null}
                   onClick={() => void onPunch('in')}
                 >
-                  {punching === 'in' ? '기록 중…' : '출근'}
+                  {punching === 'in'
+                    ? '기록 중…'
+                    : selectedIds.length > 1
+                      ? `${selectedIds.length}명 출근`
+                      : '출근'}
                 </button>
                 <button
                   type="button"
@@ -308,10 +373,47 @@ export function AdminLivePage() {
                   disabled={punching !== null}
                   onClick={() => void onPunch('out')}
                 >
-                  {punching === 'out' ? '기록 중…' : '퇴근'}
+                  {punching === 'out'
+                    ? '기록 중…'
+                    : selectedIds.length > 1
+                      ? `${selectedIds.length}명 퇴근`
+                      : '퇴근'}
                 </button>
+                {selectedIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={punching !== null}
+                    onClick={clearSelected}
+                  >
+                    선택 해제
+                  </button>
+                )}
               </div>
             </div>
+
+            {selectedIds.length > 0 && (
+              <div className="desk-punch-selected" aria-live="polite">
+                <span className="muted">
+                  {selectedIds.length}명 선택:
+                </span>
+                <ul className="desk-punch-chips">
+                  {selectedIds.map((id, i) => (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        className="desk-punch-chip"
+                        onClick={() => removeSelected(id)}
+                        title="선택 해제"
+                      >
+                        {selectedNames[i]}
+                        <span aria-hidden="true"> ×</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {punchError && (
               <p className="banner banner-error" role="alert">
@@ -351,44 +453,47 @@ export function AdminLivePage() {
                 <span>확인</span>
                 {allowPunch && <span>선택</span>}
               </div>
-              {flat.map((m) => (
-                <div
-                  key={m.employeeId}
-                  className={`adm-grid-row${allowPunch ? ' adm-grid-row-punch' : ''}${
-                    employeeId === m.employeeId ? ' adm-grid-row-selected' : ''
-                  }`}
-                >
-                  <span>{m.fullName}</span>
-                  <span>
-                    {m.crewName}
-                    {m.slot ? ` · ${slotLabel(m.slot)}` : ''}
-                  </span>
-                  <span>{m.slot ? slotHoursLabel(m.slot) : '—'}</span>
-                  <span>
-                    {m.lastEventType === 'in' && m.lastEventAt
-                      ? formatChicagoHm(m.lastEventAt)
-                      : '—'}
-                  </span>
-                  <span className={statusClass(m.status)}>{liveStatusLabel(m.status)}</span>
-                  <span className="muted">{m.siteName ?? '—'}</span>
-                  {allowPunch && (
+              {flat.map((m) => {
+                const isSelected = selectedIds.includes(m.employeeId)
+                return (
+                  <div
+                    key={`${m.crewId}-${m.employeeId}`}
+                    className={`adm-grid-row${allowPunch ? ' adm-grid-row-punch' : ''}${
+                      isSelected ? ' adm-grid-row-selected' : ''
+                    }`}
+                  >
+                    <span>{m.fullName}</span>
                     <span>
-                      <button
-                        type="button"
-                        className="btn-secondary desk-punch-pick"
-                        onClick={() => {
-                          setEmployeeId(m.employeeId)
-                          setRecordedLocal(chicagoNowDatetimeLocal())
-                          setPunchError(null)
-                          setPunchOk(null)
-                        }}
-                      >
-                        {employeeId === m.employeeId ? '선택됨' : '선택'}
-                      </button>
+                      {m.crewName}
+                      {m.slot ? ` · ${slotLabel(m.slot)}` : ''}
                     </span>
-                  )}
-                </div>
-              ))}
+                    <span>{m.slot ? slotHoursLabel(m.slot) : '—'}</span>
+                    <span>
+                      {m.lastEventType === 'in' && m.lastEventAt
+                        ? formatChicagoHm(m.lastEventAt)
+                        : '—'}
+                    </span>
+                    <span className={statusClass(m.status)}>{liveStatusLabel(m.status)}</span>
+                    <span className="muted">{m.siteName ?? '—'}</span>
+                    {allowPunch && (
+                      <span>
+                        <button
+                          type="button"
+                          className={`btn-secondary desk-punch-pick${
+                            isSelected ? ' desk-punch-pick-on' : ''
+                          }`}
+                          onClick={() => {
+                            toggleSelected(m.employeeId)
+                            setRecordedLocal(chicagoNowDatetimeLocal())
+                          }}
+                        >
+                          {isSelected ? '선택됨' : '선택'}
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </div>
         )}
