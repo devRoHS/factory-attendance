@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AppShell } from '../components/AppShell'
+import { BrandMark } from '../components/BrandMark'
 import { AdminShell } from '../components/AdminShell'
 import { useAuth } from '../contexts/AuthContext'
 import { listActiveSites, mintQrToken } from '../lib/clock'
@@ -282,7 +283,10 @@ export function QrKioskPage() {
     return (
       <div className="kiosk-screen">
         <header className="kiosk-top">
-          <p className="brand-inline">Factory Attendance</p>
+          <p className="brand-inline">
+            <BrandMark className="shell-brand-mark" />
+            Factory Attendance
+          </p>
           <p className="kiosk-site">{minted?.site_name ?? 'Starting…'}</p>
         </header>
 

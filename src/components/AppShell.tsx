@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { formatSessionRemaining } from '../lib/sessionTimeout'
+import { BrandMark } from './BrandMark'
 
 interface AppShellProps {
   title: string
@@ -33,7 +34,10 @@ export function AppShell({ title, roleLabel, children }: AppShellProps) {
     <div className="shell">
       <header className="shell-header">
         <div>
-          <p className="brand-inline">출결 관리</p>
+          <p className="brand-inline">
+            <BrandMark className="shell-brand-mark" />
+            출결 관리
+          </p>
           <h1>{title}</h1>
         </div>
         <div className="shell-meta">

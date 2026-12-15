@@ -1,12 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="App icon">
-  <rect width="32" height="32" rx="6" fill="#0B1F3A"/>
-  <path
-    d="M16 5.5 L27.5 25.5 H4.5 Z"
-    fill="none"
-    stroke="#F5F7FA"
-    stroke-width="2"
-    stroke-linejoin="round"
-  />
-  <path d="M16 11 L22.2 22.5 H9.8 Z" fill="#F5F7FA"/>
-  <path d="M16 14.2 L19.1 20.2 H12.9 Z" fill="#0B1F3A"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="HYUNDAI MOVEX">
+  <!-- MOVEX geometric mark: yellow triangle offset behind green, on black -->
+  <rect width="32" height="32" fill="#000"/>
+  <g transform="translate(1.6 3.2) scale(0.204)">
+    <path fill="#F9BE00" d="M61 0 L0 106 L122 106 Z"/>
+    <path fill="#009844" d="M76 0 L15 106 L137 106 Z"/>
+  </g>
 </svg>

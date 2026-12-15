@@ -6,6 +6,7 @@ import {
   canAccessRawHistory,
   roleLabelKo,
 } from '../lib/roles'
+import { BrandMark } from './BrandMark'
 import { SessionControls } from './SessionControls'
 
 interface AdminShellProps {
@@ -48,7 +49,10 @@ export function AdminShell({ children }: AdminShellProps) {
   return (
     <div className="adm-shell">
       <header className="adm-topnav">
-        <b className="adm-brand">출결 관리</b>
+        <b className="adm-brand">
+          <BrandMark className="adm-brand-mark" />
+          출결 관리
+        </b>
         <nav className="adm-tabs" aria-label="관리 메뉴">
           {tabs.map((tab) => (
             <NavLink
