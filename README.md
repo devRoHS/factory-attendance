@@ -134,9 +134,18 @@ where id = '<paste-kiosk-auth-user-uuid-from-dashboard>';
 5. Confirm the account **cannot** open `/admin`, `/admin/live`, `/admin/history`, `/admin/export`, `/admin/schedule`, `/admin/crews`, `/admin/employees`, or `/app` (ProtectedRoute bounces back to `/admin/qr`).
 6. RLS: kiosk may call `mint_qr_token` and read active sites; it cannot read attendance history, edit schedules, manage crew membership, export, or manage users. Admin (view desk) also cannot mint — only **master** or **kiosk**.
 
-### 7. Deploy Edge Function: `create-account` (required for in-app provisioning)
+### 7. Deploy Edge Function: `create-account` (**required** — Pages does not deploy this)
 
-The browser must **never** receive the `service_role` key. Creating Auth users uses a Supabase Edge Function that checks the caller is **master**, then calls `auth.admin.createUser` with the service role.
+**If Master sees `Admin only` when creating an account:** the hosted function is
+still the old Admin-only build. Redeploy from this repo (main or latest PR):
+
+```bash
+supabase functions deploy create-account --project-ref <YOUR_PROJECT_REF>
+```
+
+Then retry Create account as Master.
+
+The browser must **never** receive the `service_role` key. Creating Auth users uses a Supabase Edge Function that checks the caller is an active **master** (or **admin** for API compatibility), then calls `auth.admin.createUser` with the service role.
 
 1. Install the [Supabase CLI](https://supabase.com/docs/guides/cli) and log in (`supabase login`).
 2. Link the project (once):
@@ -210,7 +219,7 @@ values (
 |-------|---------|
 | Email | Master types the full Auth email; nothing is appended |
 | Login UX | Email as provisioned (trimmed); no short-ID → domain mapping |
-| Create path | Edge Function `create-account` + **master** JWT; service role only on the function |
+| Create path | Edge Function `create-account` + **master** (or admin) JWT; service role only on the function |
 | Roles | `employee` \| `admin` from the UI; **not** `kiosk` or `master` |
 | Locale | `KR` \| `EN` on create → `profiles.locale` (default **KR** for legacy rows) |
 | Directory | RPC `list_staff_directory()` (**master only**); name, email, role, locale, today’s crew |
@@ -450,7 +459,7 @@ src/pages/AdminSchedulePage.tsx   admin week editor
 src/pages/EmployeeSchedulePage.tsx employee week view
 src/pages/QrKioskPage.tsx  entrance fullscreen rotator
 supabase/migrations  Schema + RLS + clock RPCs + staff directory
-supabase/functions/create-account  Admin JWT → service-role createUser
+supabase/functions/create-account  Master (or admin) JWT → service-role createUser
 supabase/seed.sql    Site + 4 crews
 .env.example         Env var names only
 wrangler.toml        Optional Pages CLI / project name (no secrets)

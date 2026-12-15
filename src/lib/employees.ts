@@ -40,6 +40,22 @@ export interface CreateAccountResult {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+/**
+ * Stale hosted `create-account` (pre-master) returns "Admin only" and rejects
+ * Master. Point operators at a redeploy instead of a silent role mismatch.
+ */
+function explainCreateAccountError(message: string): string {
+  if (/admin only/i.test(message)) {
+    return (
+      'Stale create-account Edge Function (still Admin-only). ' +
+      'Redeploy from the latest repo: ' +
+      'supabase functions deploy create-account --project-ref <YOUR_REF>. ' +
+      'Master is allowed after that deploy.'
+    )
+  }
+  return message
+}
+
 export function validateAccountEmail(raw: string): string | null {
   const email = raw.trim()
   if (!email) return 'Email is required.'
@@ -127,21 +143,26 @@ export async function createStaffAccount(
     if (ctx.context) {
       try {
         const payload = (await ctx.context.json()) as { error?: string }
-        if (payload?.error) return { data: null, error: payload.error }
+        if (payload?.error) {
+          return { data: null, error: explainCreateAccountError(payload.error) }
+        }
       } catch {
         // fall through
       }
     }
     return {
       data: null,
-      error:
+      error: explainCreateAccountError(
         error.message ||
-        'Edge Function create-account failed. Deploy it and set secrets (see README).',
+          'Edge Function create-account failed. Deploy it and set secrets (see README).',
+      ),
     }
   }
 
   const payload = data as CreateAccountResult & { error?: string }
-  if (payload?.error) return { data: null, error: payload.error }
+  if (payload?.error) {
+    return { data: null, error: explainCreateAccountError(payload.error) }
+  }
   if (!payload?.user_id || !payload.email || !payload.role) {
     return { data: null, error: 'Unexpected response from create-account.' }
   }
