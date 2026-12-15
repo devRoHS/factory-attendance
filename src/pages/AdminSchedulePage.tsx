@@ -186,6 +186,12 @@ export function AdminSchedulePage() {
     setStatus(null)
   }
 
+  /** Clicking a date header / day cell sets the push-delay base date. */
+  function selectPushFromDate(ymd: string) {
+    if (ymd < rangeStart || ymd > rangeEnd) return
+    setPushFromYmd(ymd)
+  }
+
   function onApplyRotation() {
     if (!canWrite || crews.length === 0) return
     const { rows, error: genError } = generateRotationAssignments({
@@ -658,15 +664,38 @@ export function AdminSchedulePage() {
                           className={[
                             d === today ? 'is-today' : '',
                             inMonth ? '' : 'is-outside-month',
+                            inMonth && d === pushFromYmd ? 'is-push-base' : '',
                           ]
                             .filter(Boolean)
                             .join(' ') || undefined}
+                          onClick={
+                            inMonth
+                              ? () => {
+                                  selectPushFromDate(d)
+                                }
+                              : undefined
+                          }
                         >
-                          <div className="cal-day-num">{Number(d.slice(8, 10))}</div>
+                          <button
+                            type="button"
+                            className="cal-day-num"
+                            disabled={!inMonth}
+                            aria-label={`${d} 밀기 시작일로 선택`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              if (inMonth) selectPushFromDate(d)
+                            }}
+                          >
+                            {Number(d.slice(8, 10))}
+                          </button>
                           {inMonth ? (
                             <div className="cal-crew-stack">
                               {crews.map((crew) => (
-                                <label key={crew.id} className="cal-crew-row">
+                                <label
+                                  key={crew.id}
+                                  className="cal-crew-row"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
                                   <span className="cal-crew-name">{crew.name}</span>
                                   {renderSlotSelect(crew, d, true)}
                                 </label>
@@ -696,13 +725,30 @@ export function AdminSchedulePage() {
                   <tr>
                     <th scope="col">조</th>
                     {dates.map((d) => (
-                      <th key={d} scope="col" className={d === today ? 'is-today' : undefined}>
-                        <span className="schedule-day-name">
-                          {viewMode === 'month' ? formatYmdKoShort(d) : formatYmdShort(d)}
-                        </span>
-                        {viewMode === 'week' && (
-                          <span className="muted schedule-day-ymd">{d}</span>
-                        )}
+                      <th
+                        key={d}
+                        scope="col"
+                        className={[
+                          d === today ? 'is-today' : '',
+                          d === pushFromYmd ? 'is-push-base' : '',
+                          'schedule-date-header',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      >
+                        <button
+                          type="button"
+                          className="schedule-date-btn"
+                          aria-label={`${d} 밀기 시작일로 선택`}
+                          onClick={() => selectPushFromDate(d)}
+                        >
+                          <span className="schedule-day-name">
+                            {viewMode === 'month' ? formatYmdKoShort(d) : formatYmdShort(d)}
+                          </span>
+                          {viewMode === 'week' && (
+                            <span className="muted schedule-day-ymd">{d}</span>
+                          )}
+                        </button>
                       </th>
                     ))}
                   </tr>
@@ -715,7 +761,15 @@ export function AdminSchedulePage() {
                         const key = cellKey(crew.id, d)
                         const value = grid[key] ?? null
                         return (
-                          <td key={key} className={d === today ? 'is-today' : undefined}>
+                          <td
+                            key={key}
+                            className={[
+                              d === today ? 'is-today' : '',
+                              d === pushFromYmd ? 'is-push-base' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined}
+                          >
                             {renderSlotSelect(crew, d)}
                             {viewMode === 'week' && (
                               <span className="slot-hint muted">{slotLabel(value)}</span>
