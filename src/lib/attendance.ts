@@ -93,10 +93,14 @@ function deriveLiveStatus(
   slot: ShiftSlot | null,
   eventsAsc: AttendanceEvent[],
 ): LiveClockStatus {
+  // Desk/QR punches win over schedule: a manual clock-in must show 근무중
+  // even when the crew is marked off or the punch sits outside the pad.
+  if (eventsAsc.length > 0) {
+    const last = eventsAsc[eventsAsc.length - 1]
+    return last.event_type === 'in' ? 'clocked_in' : 'clocked_out'
+  }
   if (slot === 'off') return 'off'
-  if (eventsAsc.length === 0) return 'not_in'
-  const last = eventsAsc[eventsAsc.length - 1]
-  return last.event_type === 'in' ? 'clocked_in' : 'clocked_out'
+  return 'not_in'
 }
 
 export function liveStatusLabel(status: LiveClockStatus): string {
@@ -326,8 +330,9 @@ export async function loadLiveStatus(
   const members = memRes.data
   const employeeIds = [...new Set(members.map((m) => m.employee_id))]
 
-  // Broad window covering day (05–19) and night (17–07 next day).
-  const startIso = chicagoLocalToIso(workDate, 5, 0, 0)
+  // Live day window: CT midnight → 07:00 next day (covers day + night spill).
+  // Prefer this over the tighter shift pad so desk punches always refresh status.
+  const startIso = chicagoLocalToIso(workDate, 0, 0, 0)
   const endIso = chicagoLocalToIso(addDaysYmd(workDate, 1), 7, 0, 0)
 
   let events: AttendanceEvent[] = []
@@ -346,16 +351,12 @@ export async function loadLiveStatus(
 
   const groups: LiveCrewGroup[] = crewsRes.data.map((crew) => {
     const slot = slotByCrew.get(crew.id) ?? null
-    const window = slot ? shiftWindowIso(workDate, slot) : null
     const crewMembers = members.filter((m) => m.crew_id === crew.id)
 
     const rows: LiveMemberRow[] = crewMembers.map((m) => {
       const all = eventsByEmployee.get(m.employee_id) ?? []
-      const inWindow = window
-        ? all.filter((e) => e.recorded_at >= window.startIso && e.recorded_at < window.endIso)
-        : []
-      const status = deriveLiveStatus(slot, inWindow)
-      const last = inWindow[inWindow.length - 1] ?? null
+      const status = deriveLiveStatus(slot, all)
+      const last = all[all.length - 1] ?? null
       return {
         employeeId: m.employee_id,
         fullName: m.full_name,
