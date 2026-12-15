@@ -23,7 +23,10 @@ import {
 } from '../lib/time'
 import { type AttendanceEventType, type Site } from '../types/database'
 
-function statusClass(status: LiveClockStatus): string {
+function statusClass(status: LiveClockStatus, late: boolean): string {
+  if (late && (status === 'clocked_in' || status === 'clocked_out')) {
+    return 'pill-status pill-warn'
+  }
   switch (status) {
     case 'clocked_in':
       return 'pill-status pill-ok'
@@ -34,6 +37,14 @@ function statusClass(status: LiveClockStatus): string {
     case 'off':
       return 'pill-status pill-off'
   }
+}
+
+function statusLabel(status: LiveClockStatus, late: boolean): string {
+  const base = liveStatusLabel(status)
+  if (late && (status === 'clocked_in' || status === 'clocked_out')) {
+    return `${base} · 지각`
+  }
+  return base
 }
 
 type FlatRow = LiveMemberRow & {
@@ -473,7 +484,9 @@ export function AdminLivePage() {
                         ? formatChicagoHm(m.lastEventAt)
                         : '—'}
                     </span>
-                    <span className={statusClass(m.status)}>{liveStatusLabel(m.status)}</span>
+                    <span className={statusClass(m.status, m.late)}>
+                      {statusLabel(m.status, m.late)}
+                    </span>
                     <span className="muted">{m.siteName ?? '—'}</span>
                     {allowPunch && (
                       <span>

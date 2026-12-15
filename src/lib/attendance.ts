@@ -19,12 +19,17 @@ import type {
   Site,
 } from '../types/database'
 
+/** Minutes after official shift start before a clock-in counts as late. */
+export const LATE_GRACE_MINUTES = 10
+
 export type LiveClockStatus = 'clocked_in' | 'not_in' | 'clocked_out' | 'off'
 
 export interface LiveMemberRow {
   employeeId: string
   fullName: string
   status: LiveClockStatus
+  /** True when first clock-in of the assigned shift is past the late grace. */
+  late: boolean
   lastEventType: AttendanceEventType | null
   lastEventAt: string | null
   siteName: string | null
@@ -54,6 +59,7 @@ export interface HoursPairRow {
   methodIn: AttendanceMethod
   methodOut: AttendanceMethod | null
   open: boolean
+  late: boolean
 }
 
 export interface HoursSummaryRow {
@@ -61,7 +67,7 @@ export interface HoursSummaryRow {
   employeeName: string
   crewName: string | null
   totalHours: number
-  openPunches: number
+  lateCount: number
   pairCount: number
 }
 
@@ -87,6 +93,27 @@ export function shiftWindowIso(
     startIso: chicagoLocalToIso(workDate, 17, 0, 0),
     endIso: chicagoLocalToIso(addDaysYmd(workDate, 1), 7, 0, 0),
   }
+}
+
+/** Official shift start wall time (no pad) in America/Chicago. */
+export function shiftStartIso(
+  workDate: string,
+  slot: Extract<ShiftSlot, 'day' | 'night'>,
+): string {
+  if (slot === 'day') return chicagoLocalToIso(workDate, 6, 0, 0)
+  return chicagoLocalToIso(workDate, 18, 0, 0)
+}
+
+/** Late when clock-in is more than LATE_GRACE_MINUTES after assigned shift start. */
+export function isLateClockIn(
+  clockInIso: string,
+  slot: ShiftSlot | null | undefined,
+  workDate: string,
+): boolean {
+  if (slot !== 'day' && slot !== 'night') return false
+  const startMs = new Date(shiftStartIso(workDate, slot)).getTime()
+  const lateAfterMs = startMs + LATE_GRACE_MINUTES * 60_000
+  return new Date(clockInIso).getTime() > lateAfterMs
 }
 
 function deriveLiveStatus(
@@ -356,11 +383,16 @@ export async function loadLiveStatus(
     const rows: LiveMemberRow[] = crewMembers.map((m) => {
       const all = eventsByEmployee.get(m.employee_id) ?? []
       const status = deriveLiveStatus(slot, all)
+      const firstIn = all.find((e) => e.event_type === 'in') ?? null
+      const late = firstIn
+        ? isLateClockIn(firstIn.recorded_at, slot, workDate)
+        : false
       const last = all[all.length - 1] ?? null
       return {
         employeeId: m.employee_id,
         fullName: m.full_name,
         status,
+        late,
         lastEventType: last?.event_type ?? null,
         lastEventAt: last?.recorded_at ?? null,
         siteName: last?.site_name ?? null,
@@ -488,6 +520,7 @@ export function pairInOutEvents(
             methodIn: openIn.method,
             methodOut: null,
             open: true,
+            late: false,
           })
         }
         openIn = ev
@@ -509,6 +542,7 @@ export function pairInOutEvents(
           methodIn: openIn.method,
           methodOut: ev.method,
           open: false,
+          late: false,
         })
         openIn = null
       }
@@ -529,6 +563,7 @@ export function pairInOutEvents(
         methodIn: openIn.method,
         methodOut: null,
         open: true,
+        late: false,
       })
     }
   }
@@ -550,15 +585,14 @@ export function summarizeHours(pairs: HoursPairRow[]): HoursSummaryRow[] {
       employeeName: p.employeeName,
       crewName: p.crewName,
       totalHours: 0,
-      openPunches: 0,
+      lateCount: 0,
       pairCount: 0,
     }
-    if (p.open) {
-      row.openPunches += 1
-    } else {
+    if (!p.open) {
       row.totalHours = Math.round((row.totalHours + (p.hours ?? 0)) * 10) / 10
       row.pairCount += 1
     }
+    if (p.late) row.lateCount += 1
     if (!row.crewName && p.crewName) row.crewName = p.crewName
     map.set(p.employeeId, row)
   }
@@ -583,7 +617,7 @@ export function buildAttendanceCsv(opts: {
   lines.push(`Period (CT),${opts.fromYmd},${opts.toYmd}`)
   lines.push('')
   lines.push('Hours summary')
-  lines.push(['Employee', 'Crew', 'Paired shifts', 'Total hours', 'Open punches'].join(','))
+  lines.push(['Employee', 'Crew', 'Paired shifts', 'Total hours', 'Late count'].join(','))
   for (const s of opts.summary) {
     lines.push(
       [
@@ -591,7 +625,7 @@ export function buildAttendanceCsv(opts: {
         csvEscape(s.crewName),
         s.pairCount,
         s.totalHours,
-        s.openPunches,
+        s.lateCount,
       ].join(','),
     )
   }
@@ -648,6 +682,80 @@ export function downloadTextFile(filename: string, contents: string, mime = 'tex
   URL.revokeObjectURL(url)
 }
 
+type MembershipSpan = {
+  employee_id: string
+  crew_id: string
+  valid_from: string
+  valid_to: string | null
+}
+
+function crewIdOnDate(
+  memberships: MembershipSpan[],
+  employeeId: string,
+  ymd: string,
+): string | null {
+  for (const m of memberships) {
+    if (m.employee_id !== employeeId) continue
+    if (m.valid_from > ymd) continue
+    if (m.valid_to != null && m.valid_to < ymd) continue
+    return m.crew_id
+  }
+  return null
+}
+
+/**
+ * Prefer the assigned day/night slot on the clock-in calendar date.
+ * If that day has no working slot, attribute early-morning punches to
+ * the previous day's night shift when the punch falls in its window.
+ */
+export function resolveAssignedShiftForClockIn(
+  employeeId: string,
+  clockInIso: string,
+  workDateCt: string,
+  memberships: MembershipSpan[],
+  slotByCrewDate: Map<string, ShiftSlot>,
+): { workDate: string; slot: Extract<ShiftSlot, 'day' | 'night'> } | null {
+  const crewToday = crewIdOnDate(memberships, employeeId, workDateCt)
+  if (crewToday) {
+    const slot = slotByCrewDate.get(`${crewToday}|${workDateCt}`)
+    if (slot === 'day' || slot === 'night') {
+      return { workDate: workDateCt, slot }
+    }
+  }
+
+  const prev = addDaysYmd(workDateCt, -1)
+  const crewPrev = crewIdOnDate(memberships, employeeId, prev)
+  if (!crewPrev) return null
+  const prevSlot = slotByCrewDate.get(`${crewPrev}|${prev}`)
+  if (prevSlot !== 'night') return null
+  const window = shiftWindowIso(prev, 'night')
+  if (!window) return null
+  if (clockInIso >= window.startIso && clockInIso < window.endIso) {
+    return { workDate: prev, slot: 'night' }
+  }
+  return null
+}
+
+function applyLateFlags(
+  pairs: HoursPairRow[],
+  memberships: MembershipSpan[],
+  slotByCrewDate: Map<string, ShiftSlot>,
+): HoursPairRow[] {
+  return pairs.map((p) => {
+    const assigned = resolveAssignedShiftForClockIn(
+      p.employeeId,
+      p.clockInIso,
+      p.workDateCt,
+      memberships,
+      slotByCrewDate,
+    )
+    const late = assigned
+      ? isLateClockIn(p.clockInIso, assigned.slot, assigned.workDate)
+      : false
+    return { ...p, late }
+  })
+}
+
 export async function buildExportFromFilters(filters: {
   fromYmd: string
   toYmd: string
@@ -665,7 +773,35 @@ export async function buildExportFromFilters(filters: {
 
   // Pair needs ascending; listAdminHistory returns newest-first
   const asc = [...data].sort((a, b) => a.recorded_at.localeCompare(b.recorded_at))
-  const pairs = pairInOutEvents(asc)
+  let pairs = pairInOutEvents(asc)
+
+  const employeeIds = [...new Set(pairs.map((p) => p.employeeId))]
+  if (employeeIds.length > 0) {
+    const fromPrev = addDaysYmd(filters.fromYmd, -1)
+    const [asgRes, memRes] = await Promise.all([
+      listShiftAssignmentsInRange(fromPrev, filters.toYmd),
+      supabase
+        .from('crew_memberships')
+        .select('employee_id, crew_id, valid_from, valid_to')
+        .in('employee_id', employeeIds)
+        .lte('valid_from', filters.toYmd)
+        .or(`valid_to.is.null,valid_to.gte.${fromPrev}`),
+    ])
+
+    if (asgRes.error) return { csv: null, pairs: [], summary: [], error: asgRes.error }
+    if (memRes.error) {
+      return { csv: null, pairs: [], summary: [], error: memRes.error.message }
+    }
+
+    const slotByCrewDate = new Map<string, ShiftSlot>()
+    for (const row of asgRes.data) {
+      slotByCrewDate.set(`${row.crew_id}|${row.work_date}`, row.slot)
+    }
+
+    const memberships = (memRes.data ?? []) as MembershipSpan[]
+    pairs = applyLateFlags(pairs, memberships, slotByCrewDate)
+  }
+
   const summary = summarizeHours(pairs)
   const csv = buildAttendanceCsv({
     fromYmd: filters.fromYmd,
