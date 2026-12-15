@@ -64,9 +64,11 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251214000006_master_role.sql` ← **master role** (writes = master; admin = read desk)
    - `supabase/migrations/20251215000007_qr_ttl_default_120.sql` ← QR TTL default 120s
    - `supabase/migrations/20251215000008_profile_locale.sql` ← **`profiles.locale` KR|EN** + master-only directory
-3. Then run `supabase/seed.sql` (creates Main Factory site + Crew A–D; no real PII).
+   - `supabase/migrations/20251215000009_desk_punch_rls.sql` ← admin/master desk punch inserts
+   - `supabase/migrations/20251215000010_rename_site_hk_tp2.sql` ← site label **HK TP2** (was Main Factory)
+3. Then run `supabase/seed.sql` (creates HK TP2 site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251215000008_profile_locale.sql` for locale).
+If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251215000010_rename_site_hk_tp2.sql` to rename the site).
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -347,7 +349,7 @@ Browsers differ; try in order:
 
 ### Testing Phase 3 + kiosk role
 
-1. Ensure Phase 2 + **kiosk role** migrations are applied and **Main Factory** is seeded.
+1. Ensure Phase 2 + **kiosk role** migrations are applied and **HK TP2** is seeded.
 2. Sign in as **kiosk** on phone → `/admin/qr` → **Start kiosk display**.
 3. Confirm a large QR appears and the countdown ticks down / rotates.
 4. Try navigating to `/admin` or `/app` as kiosk — should bounce back to `/admin/qr`.
@@ -363,7 +365,7 @@ Browsers differ; try in order:
 ## Testing Phase 2 (QR clock — still valid)
 
 1. Apply migration `20251212000003_clock_qr_rpcs.sql` if you have not already.
-2. Ensure seed ran so **Main Factory** exists.
+2. Ensure seed ran so **HK TP2** exists.
 3. Sign in as **admin** → **QR kiosk** (`/admin/qr`).
 4. Use **Mint / rotate (testing)** without fullscreen, or start the kiosk.
 5. **Copy** the raw token (hash only is stored in DB).
