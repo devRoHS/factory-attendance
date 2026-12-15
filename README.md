@@ -9,8 +9,8 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master.  
 **Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** / **Sign out** clears the session.  
 **Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장** / **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
-**Account provisioning:** **Master only** — `/admin/employees` (**Accounts** tab, English label). Admin does **not** see the tab or route. Create **employee** or **admin** with locale **KR** or **EN**. Promote the first master via SQL. Kiosk stays Dashboard-only.  
-**UI locale:** `profiles.locale` (`KR` \| `EN`). Employee app + shared session labels follow it. Existing users without a value default to **KR**. Admin desk menus stay Korean.  
+**Account provisioning:** **Master only** — `/admin/employees` (**계정** tab). Admin does **not** see the tab or route. Create **employee** or **admin** with locale **KR** or **EN**. Promote the first master via SQL. Kiosk stays Dashboard-only.  
+**UI locale:** `profiles.locale` (`KR` \| `EN`). Employee app + shared session labels follow it. Existing users without a value default to **KR**. Admin desk menus stay Korean (including **계정**).  
 **Still later:** polish, location soft.
 
 ---
@@ -185,7 +185,7 @@ The browser must **never** receive the `service_role` key. Creating Auth users u
 
 ### 8. Create employee or admin accounts in the app (preferred)
 
-1. Sign in as **master** → **Accounts** (`/admin/employees`). Admin cannot open this route.
+1. Sign in as **master** → **계정** (`/admin/employees`). Admin cannot open this route.
 2. Enter **display name**, full **email** (exactly what they will type at login), **temporary password**, **role** (`employee` or `admin`), and **locale** (`KR` or `EN`).
 3. Optional **crew** appears only for **employee** (effective today, `America/Chicago`).
 4. Submit → copy the shown email + password once and share off-band.
@@ -389,7 +389,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/app` | employee | Today crew + slot, clock in/out, recent events; `?token=` pre-fill |
 | `/app/schedule` | employee | Own crew week (Mon–Sun, CT) |
 | `/admin` | master **or admin** | Desk home (Korean menus) |
-| `/admin/employees` | **master only** | Accounts tab (English label); create employee/admin + KR\|EN locale; admin redirected away |
+| `/admin/employees` | **master only** | 계정 tab; create employee/admin + KR\|EN locale; admin redirected away |
 | `/admin/live` | master **or admin** | Today (CT) live status by crew/slot |
 | `/admin/history` | master **or admin** | Attendance history filters |
 | `/admin/export` | master **or admin** | Period CSV export (hours + in/out) |
