@@ -2,12 +2,16 @@ export type UserRole = 'employee' | 'admin' | 'master' | 'kiosk'
 export type ShiftSlot = 'day' | 'night' | 'off'
 export type AttendanceEventType = 'in' | 'out'
 export type AttendanceMethod = 'qr' | 'manual'
+/** UI / nationality locale stored on profiles. Default KR for legacy rows. */
+export type ProfileLocale = 'KR' | 'EN'
 
 export interface Profile {
   id: string
   full_name: string
   role: UserRole
   is_active: boolean
+  /** KR → Korean UI; EN → English UI. Missing/null treated as KR in the client. */
+  locale: ProfileLocale
   default_site_id: string | null
   created_at: string
   updated_at: string

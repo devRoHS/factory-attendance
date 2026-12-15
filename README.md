@@ -5,11 +5,12 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
-**Roles:** `master` (full write) · `admin` (desk view / 권한 조회 only) · `employee` · `kiosk`.  
+**Roles:** `master` (full write) · `admin` (desk view only) · `employee` · `kiosk`.  
 **Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master.  
-**Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** clears the session.  
-**Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
-**Account provisioning:** **master** creates **employee** or **admin** logins on `/admin/employees` (full email typed by master). Promote the first master via SQL. Kiosk stays Dashboard-only.  
+**Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** / **Sign out** clears the session.  
+**Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장** / **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
+**Account provisioning:** **Master only** — `/admin/employees` (**Accounts** tab, English label). Admin does **not** see the tab or route. Create **employee** or **admin** with locale **KR** or **EN**. Promote the first master via SQL. Kiosk stays Dashboard-only.  
+**UI locale:** `profiles.locale` (`KR` \| `EN`). Employee app + shared session labels follow it. Existing users without a value default to **KR**. Admin desk menus stay Korean.  
 **Still later:** polish, location soft.
 
 ---
@@ -61,9 +62,11 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251212000004_kiosk_role.sql` ← **kiosk role** (enum + RLS + mint/clock RPC updates)
    - `supabase/migrations/20251213000005_employee_directory.sql` ← **employee directory RPC** (desk list for `/admin/employees`)
    - `supabase/migrations/20251214000006_master_role.sql` ← **master role** (writes = master; admin = read desk)
+   - `supabase/migrations/20251215000007_qr_ttl_default_120.sql` ← QR TTL default 120s
+   - `supabase/migrations/20251215000008_profile_locale.sql` ← **`profiles.locale` KR|EN** + master-only directory
 3. Then run `supabase/seed.sql` (creates Main Factory site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251214000006_master_role.sql` for master RBAC).
+If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251215000008_profile_locale.sql` for locale).
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -131,9 +134,18 @@ where id = '<paste-kiosk-auth-user-uuid-from-dashboard>';
 5. Confirm the account **cannot** open `/admin`, `/admin/live`, `/admin/history`, `/admin/export`, `/admin/schedule`, `/admin/crews`, `/admin/employees`, or `/app` (ProtectedRoute bounces back to `/admin/qr`).
 6. RLS: kiosk may call `mint_qr_token` and read active sites; it cannot read attendance history, edit schedules, manage crew membership, export, or manage users. Admin (view desk) also cannot mint — only **master** or **kiosk**.
 
-### 7. Deploy Edge Function: `create-account` (required for in-app provisioning)
+### 7. Deploy Edge Function: `create-account` (**required** — Pages does not deploy this)
 
-The browser must **never** receive the `service_role` key. Creating Auth users uses a Supabase Edge Function that checks the caller is **master**, then calls `auth.admin.createUser` with the service role.
+**If Master sees `Admin only` when creating an account:** the hosted function is
+still the old Admin-only build. Redeploy from this repo (main or latest PR):
+
+```bash
+supabase functions deploy create-account --project-ref <YOUR_PROJECT_REF>
+```
+
+Then retry Create account as Master.
+
+The browser must **never** receive the `service_role` key. Creating Auth users uses a Supabase Edge Function that checks the caller is an active **master** (or **admin** for API compatibility), then calls `auth.admin.createUser` with the service role.
 
 1. Install the [Supabase CLI](https://supabase.com/docs/guides/cli) and log in (`supabase login`).
 2. Link the project (once):
@@ -167,17 +179,17 @@ The browser must **never** receive the `service_role` key. Creating Auth users u
    supabase functions deploy create-account --project-ref <YOUR_PROJECT_REF>
    ```
 
-5. Apply SQL `supabase/migrations/20251213000005_employee_directory.sql` and `20251214000006_master_role.sql` if you have not already (`list_staff_directory` for desk; master write policies).
+5. Apply SQL migrations through `20251215000008_profile_locale.sql` if you have not already (`profiles.locale`; `list_staff_directory` is **master-only**).
 
 6. Confirm **Authentication → Providers** still has public sign-up **disabled**.
 
 ### 8. Create employee or admin accounts in the app (preferred)
 
-1. Sign in as **master** → **계정** (`/admin/employees`).
-2. Enter **display name**, full **email** (exactly what they will type at login), **temporary password**, and **role** (`employee` or `admin`).
+1. Sign in as **master** → **Accounts** (`/admin/employees`). Admin cannot open this route.
+2. Enter **display name**, full **email** (exactly what they will type at login), **temporary password**, **role** (`employee` or `admin`), and **locale** (`KR` or `EN`).
 3. Optional **crew** appears only for **employee** (effective today, `America/Chicago`).
 4. Submit → copy the shown email + password once and share off-band.
-5. Login uses that email as entered — no short-ID mapping and no automatic domain.
+5. Login uses that email as entered — no short-ID mapping and no automatic domain. KR users see Korean employee UI; EN users see English.
 
 **Kiosk** accounts stay in the Supabase Auth dashboard (step 6). This form never creates `kiosk` or `master` (promote master via SQL in step 5).
 
@@ -207,9 +219,10 @@ values (
 |-------|---------|
 | Email | Master types the full Auth email; nothing is appended |
 | Login UX | Email as provisioned (trimmed); no short-ID → domain mapping |
-| Create path | Edge Function `create-account` + **master** JWT; service role only on the function |
+| Create path | Edge Function `create-account` + **master** (or admin) JWT; service role only on the function |
 | Roles | `employee` \| `admin` from the UI; **not** `kiosk` or `master` |
-| Directory | RPC `list_staff_directory()` (admin + master read); name, email, role, today’s crew |
+| Locale | `KR` \| `EN` on create → `profiles.locale` (default **KR** for legacy rows) |
+| Directory | RPC `list_staff_directory()` (**master only**); name, email, role, locale, today’s crew |
 | Crew | Optional; only when role = employee |
 
 ---
@@ -376,7 +389,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/app` | employee | Today crew + slot, clock in/out, recent events; `?token=` pre-fill |
 | `/app/schedule` | employee | Own crew week (Mon–Sun, CT) |
 | `/admin` | master **or admin** | Desk home (Korean menus) |
-| `/admin/employees` | master **or admin** | Master: create employee/admin; both: staff directory (권한 조회) |
+| `/admin/employees` | **master only** | Accounts tab (English label); create employee/admin + KR\|EN locale; admin redirected away |
 | `/admin/live` | master **or admin** | Today (CT) live status by crew/slot |
 | `/admin/history` | master **or admin** | Attendance history filters |
 | `/admin/export` | master **or admin** | Period CSV export (hours + in/out) |
@@ -407,7 +420,7 @@ The idle timer is an **app idle timer**, separate from Supabase JWT expiry. If J
 
 | Table | Purpose |
 |-------|---------|
-| `profiles` | 1:1 with `auth.users`; `role` = `employee` \| `admin` \| `master` \| `kiosk` |
+| `profiles` | 1:1 with `auth.users`; `role` = `employee` \| `admin` \| `master` \| `kiosk`; `locale` = `KR` \| `EN` (default KR) |
 | `crews` | Four crews (A–D) |
 | `crew_memberships` | Employee ↔ crew with validity dates |
 | `sites` | Factory/office sites (`radius_m` reserved for later soft geo) |
@@ -448,7 +461,7 @@ src/pages/AdminSchedulePage.tsx   admin week editor
 src/pages/EmployeeSchedulePage.tsx employee week view
 src/pages/QrKioskPage.tsx  entrance fullscreen rotator
 supabase/migrations  Schema + RLS + clock RPCs + staff directory
-supabase/functions/create-account  Admin JWT → service-role createUser
+supabase/functions/create-account  Master (or admin) JWT → service-role createUser
 supabase/seed.sql    Site + 4 crews
 .env.example         Env var names only
 wrangler.toml        Optional Pages CLI / project name (no secrets)

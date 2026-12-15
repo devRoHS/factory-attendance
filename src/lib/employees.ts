@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { listActiveCrews } from './schedule'
-import type { UserRole } from '../types/database'
+import type { ProfileLocale, UserRole } from '../types/database'
 
 export type ProvisionableRole = Extract<UserRole, 'employee' | 'admin'>
 /** Directory may include master (promoted via SQL); UI create is employee|admin only. */
@@ -12,6 +12,7 @@ export interface StaffDirectoryRow {
   email: string
   role: DirectoryRole
   is_active: boolean
+  locale: ProfileLocale
   crew_id: string | null
   crew_name: string | null
 }
@@ -21,6 +22,8 @@ export interface CreateAccountInput {
   email: string
   password: string
   role: ProvisionableRole
+  /** KR or EN — persisted on profiles.locale. */
+  locale: ProfileLocale
   crewId?: string | null
 }
 
@@ -32,9 +35,26 @@ export interface CreateAccountResult {
   crew_id: string | null
   crew_name: string | null
   role: ProvisionableRole
+  locale: ProfileLocale
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * Stale hosted `create-account` (pre-master) returns "Admin only" and rejects
+ * Master. Point operators at a redeploy instead of a silent role mismatch.
+ */
+function explainCreateAccountError(message: string): string {
+  if (/admin only/i.test(message)) {
+    return (
+      'Stale create-account Edge Function (still Admin-only). ' +
+      'Redeploy from the latest repo: ' +
+      'supabase functions deploy create-account --project-ref <YOUR_REF>. ' +
+      'Master is allowed after that deploy.'
+    )
+  }
+  return message
+}
 
 export function validateAccountEmail(raw: string): string | null {
   const email = raw.trim()
@@ -52,8 +72,12 @@ export async function listStaffDirectory(): Promise<{
   const { data, error } = await supabase.rpc('list_staff_directory')
   if (error) return { data: [], error: error.message }
 
+  const rows = (data ?? []) as Array<StaffDirectoryRow & { locale?: string | null }>
   return {
-    data: (data ?? []) as StaffDirectoryRow[],
+    data: rows.map((row) => ({
+      ...row,
+      locale: row.locale === 'EN' ? 'EN' : 'KR',
+    })),
     error: null,
   }
 }
@@ -71,7 +95,7 @@ export async function listCrewOptions(): Promise<{
 }
 
 /**
- * Calls the create-account Edge Function with the signed-in admin JWT.
+ * Calls the create-account Edge Function with the signed-in master JWT.
  * Service role never leaves the function.
  */
 export async function createStaffAccount(
@@ -82,6 +106,10 @@ export async function createStaffAccount(
 
   if (input.role !== 'employee' && input.role !== 'admin') {
     return { data: null, error: 'Role must be employee or admin.' }
+  }
+
+  if (input.locale !== 'KR' && input.locale !== 'EN') {
+    return { data: null, error: 'Locale must be KR or EN.' }
   }
 
   const emailError = validateAccountEmail(input.email)
@@ -100,6 +128,7 @@ export async function createStaffAccount(
     email: input.email.trim(),
     password,
     role: input.role,
+    locale: input.locale,
   }
   if (input.role === 'employee' && input.crewId) {
     body.crew_id = input.crewId
@@ -114,24 +143,35 @@ export async function createStaffAccount(
     if (ctx.context) {
       try {
         const payload = (await ctx.context.json()) as { error?: string }
-        if (payload?.error) return { data: null, error: payload.error }
+        if (payload?.error) {
+          return { data: null, error: explainCreateAccountError(payload.error) }
+        }
       } catch {
         // fall through
       }
     }
     return {
       data: null,
-      error:
+      error: explainCreateAccountError(
         error.message ||
-        'Edge Function create-account failed. Deploy it and set secrets (see README).',
+          'Edge Function create-account failed. Deploy it and set secrets (see README).',
+      ),
     }
   }
 
   const payload = data as CreateAccountResult & { error?: string }
-  if (payload?.error) return { data: null, error: payload.error }
+  if (payload?.error) {
+    return { data: null, error: explainCreateAccountError(payload.error) }
+  }
   if (!payload?.user_id || !payload.email || !payload.role) {
     return { data: null, error: 'Unexpected response from create-account.' }
   }
 
-  return { data: payload, error: null }
+  return {
+    data: {
+      ...payload,
+      locale: payload.locale === 'EN' ? 'EN' : 'KR',
+    },
+    error: null,
+  }
 }

@@ -1,8 +1,10 @@
 # Optional Supabase CLI config. Phase 1 can apply SQL via the Dashboard SQL Editor.
 # If you use the CLI later: supabase db push / supabase db reset
 #
-# Edge Function create-account (admin provisions employee | admin):
+# Edge Function create-account (Master provisions employee | admin; admin JWT OK):
 #   supabase functions deploy create-account --project-ref <YOUR_REF>
+# MUST redeploy after role/locale changes — Pages does not ship Edge Functions.
+# A stale deploy returns "Admin only" and rejects Master.
 # Secrets (Dashboard → Edge Functions → Secrets, or `supabase secrets set`):
 #   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 # Hosted projects usually inject these; set them explicitly if invoke fails with

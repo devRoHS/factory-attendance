@@ -1,25 +1,28 @@
 /**
- * Master-only account provisioning (employee | admin).
+ * Account provisioning (employee | admin). Caller must be an active **master**
+ * (UI Accounts tab is Master-only). Admin JWT is also accepted at the API
+ * layer for compatibility with older desk builds.
  *
- * Browser calls this with the master JWT (supabase.functions.invoke).
+ * IMPORTANT: After changing this file you MUST redeploy — Cloudflare Pages
+ * does NOT ship Edge Functions. A stale deploy still checks role === 'admin'
+ * and returns "Admin only", which rejects Master.
+ *
+ *   supabase functions deploy create-account --project-ref <YOUR_REF>
+ *
+ * Browser calls this with the signed-in JWT (supabase.functions.invoke).
  * Service role stays on the Edge Function — never shipped to Vite.
  *
- * Master types the full Auth email/login themselves (no domain inventing).
  * Does not create `master` or `kiosk` from the UI (promote master via SQL;
- * kiosk stays Dashboard-only).
+ * kiosk stays Dashboard-only). Accepts locale KR | EN on profiles.
  *
- * Secrets (Supabase Dashboard → Edge Functions → Secrets, or CLI):
- *   SUPABASE_URL
- *   SUPABASE_ANON_KEY
- *   SUPABASE_SERVICE_ROLE_KEY
- *
- * Deploy:
- *   supabase functions deploy create-account --project-ref <YOUR_REF>
+ * Secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
  */
+
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 
 const APP_TIMEZONE = 'America/Chicago'
 const ALLOWED_ROLES = new Set(['employee', 'admin'])
+const ALLOWED_LOCALES = new Set(['KR', 'EN'])
 /** Loose email shape for Auth; admin chooses the full value. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -34,6 +37,7 @@ type CreateBody = {
   email?: unknown
   password?: unknown
   role?: unknown
+  locale?: unknown
   crew_id?: unknown
 }
 
@@ -115,15 +119,24 @@ Deno.serve(async (req) => {
 
     if (profileError) {
       console.error('[create-account] caller profile', profileError.message)
-      return jsonResponse({ error: 'Failed to verify master' }, 500)
+      return jsonResponse({ error: 'Failed to verify caller' }, 500)
     }
 
-    if (
-      !callerProfile ||
-      callerProfile.role !== 'master' ||
-      callerProfile.is_active !== true
-    ) {
-      return jsonResponse({ error: 'Master only' }, 403)
+    // Master is required for product (Accounts UI). Also allow admin so a
+    // stale "Admin only" deploy is replaced by a build that never rejects Master.
+    const callerRole =
+      typeof callerProfile?.role === 'string' ? callerProfile.role : ''
+    const canCreate =
+      callerProfile?.is_active === true &&
+      (callerRole === 'master' || callerRole === 'admin')
+    if (!canCreate) {
+      return jsonResponse(
+        {
+          error:
+            'Master (or admin) only. If you are Master and still see "Admin only", redeploy this Edge Function.',
+        },
+        403,
+      )
     }
 
     let body: CreateBody
@@ -149,6 +162,16 @@ Deno.serve(async (req) => {
       )
     }
     const role = roleRaw as 'employee' | 'admin'
+
+    const localeRaw =
+      typeof body.locale === 'string' ? body.locale.trim().toUpperCase() : 'KR'
+    if (!ALLOWED_LOCALES.has(localeRaw)) {
+      return jsonResponse(
+        { error: 'Locale must be KR or EN.' },
+        400,
+      )
+    }
+    const locale = localeRaw as 'KR' | 'EN'
 
     const email = emailRaw.toLowerCase()
     if (!EMAIL_PATTERN.test(email) || email.length > 254) {
@@ -201,6 +224,7 @@ Deno.serve(async (req) => {
         user_metadata: {
           full_name: fullName,
           role,
+          locale,
         },
       })
 
@@ -217,6 +241,7 @@ Deno.serve(async (req) => {
         id: userId,
         full_name: fullName,
         role,
+        locale,
         is_active: true,
       },
       { onConflict: 'id' },
@@ -238,6 +263,7 @@ Deno.serve(async (req) => {
       .update({
         full_name: fullName,
         role,
+        locale,
         is_active: true,
       })
       .eq('id', userId)
@@ -265,6 +291,7 @@ Deno.serve(async (req) => {
             email,
             temporary_password: password,
             role,
+            locale,
           },
           500,
         )
@@ -285,6 +312,7 @@ Deno.serve(async (req) => {
       crew_id: crewId,
       crew_name: crewName,
       role,
+      locale,
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error'

@@ -8,27 +8,29 @@ import {
   listMyRecentEvents,
   pairEventsIntoDays,
 } from '../lib/clock'
+import { getMyScheduleToday, getMyWeekSchedule } from '../lib/schedule'
 import {
-  getMyScheduleToday,
-  getMyWeekSchedule,
-  slotHoursLabel,
-  slotLabel,
-  slotShortLabel,
-} from '../lib/schedule'
+  formatYmdLongI18n,
+  formatYmdShortI18n,
+  normalizeLocale,
+  slotHoursLabelI18n,
+  slotLabelI18n,
+  slotShortLabelI18n,
+  t,
+  weekdayShortFromMonday,
+} from '../lib/i18n'
 import {
   addDaysYmd,
   chicagoTodayYmd,
   formatChicagoTime,
-  formatYmdKoLong,
-  formatYmdKoShort,
   startOfWeekMonday,
   weekDatesFromMonday,
-  weekdayShortKoFromMonday,
 } from '../lib/time'
 import type { AttendanceEventType, ClockResult, Crew, ShiftSlot } from '../types/database'
 
 export function EmployeeHomePage() {
   const { profile } = useAuth()
+  const locale = normalizeLocale(profile?.locale)
   const [searchParams, setSearchParams] = useSearchParams()
   const [token, setToken] = useState(() => searchParams.get('token')?.trim() ?? '')
   const [submitting, setSubmitting] = useState<AttendanceEventType | null>(null)
@@ -50,7 +52,7 @@ export function EmployeeHomePage() {
 
   const weekStart = useMemo(() => startOfWeekMonday(chicagoTodayYmd()), [])
   const weekDates = useMemo(() => weekDatesFromMonday(weekStart), [weekStart])
-  const weekLabels = weekdayShortKoFromMonday()
+  const weekLabels = weekdayShortFromMonday(locale)
 
   async function refreshRecent() {
     const from = addDaysYmd(chicagoTodayYmd(), -14)
@@ -108,7 +110,7 @@ export function EmployeeHomePage() {
     setLastResult(null)
     const trimmed = token.trim()
     if (!trimmed) {
-      setActionError('입구 화면의 QR 토큰을 입력하거나 붙여 넣으세요.')
+      setActionError(t(locale, 'tokenRequired'))
       return
     }
     setSubmitting(eventType)
@@ -129,34 +131,39 @@ export function EmployeeHomePage() {
 
   const statusPill =
     clockStatus === 'in' ? (
-      <span className="pill-status pill-ok">근무중</span>
+      <span className="pill-status pill-ok">{t(locale, 'onDuty')}</span>
     ) : clockStatus === 'out' ? (
-      <span className="pill-status pill-off">퇴근</span>
+      <span className="pill-status pill-off">{t(locale, 'offWork')}</span>
     ) : (
-      <span className="pill-status pill-warn">출근 전</span>
+      <span className="pill-status pill-warn">{t(locale, 'beforeWork')}</span>
     )
+
+  const greeting = profile?.full_name
+    ? t(locale, 'helloNamed', { name: profile.full_name })
+    : t(locale, 'hello')
 
   return (
     <EmployeeShell>
       <div className="emp-page">
         <header className="emp-greeting">
-          <p className="emp-date">{formatYmdKoLong(todayDate)}</p>
-          <h1>{profile?.full_name ? `${profile.full_name}님, 안녕하세요` : '안녕하세요'}</h1>
+          <p className="emp-date">{formatYmdLongI18n(locale, todayDate)}</p>
+          <h1>{greeting}</h1>
         </header>
 
         <section className="emp-card emp-card-row">
           <div>
-            <div className="emp-card-label">오늘 근무</div>
+            <div className="emp-card-label">{t(locale, 'todayShift')}</div>
             {scheduleLoading ? (
-              <div className="emp-card-value muted">불러오는 중…</div>
+              <div className="emp-card-value muted">{t(locale, 'loading')}</div>
             ) : scheduleError ? (
               <div className="emp-card-value">{scheduleError}</div>
             ) : todayCrew ? (
               <div className="emp-card-value">
-                {slotLabel(todaySlot)} {slotHoursLabel(todaySlot)}
+                {slotLabelI18n(locale, todaySlot)}{' '}
+                {slotHoursLabelI18n(locale, todaySlot)}
               </div>
             ) : (
-              <div className="emp-card-value">조 배정 없음</div>
+              <div className="emp-card-value">{t(locale, 'noCrew')}</div>
             )}
           </div>
           {statusPill}
@@ -165,13 +172,13 @@ export function EmployeeHomePage() {
         <section className="emp-clock">
           <form className="emp-clock-form" onSubmit={onSubmit}>
             <label className="emp-token-label">
-              QR 토큰
+              {t(locale, 'qrToken')}
               <input
                 type="text"
                 name="qr_token"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="입구 QR 토큰 붙여넣기"
+                placeholder={t(locale, 'qrPlaceholder')}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 disabled={submitting !== null}
@@ -189,7 +196,7 @@ export function EmployeeHomePage() {
                 <rect x="3" y="14" width="7" height="7" />
                 <path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1" />
               </svg>
-              {submitting === 'in' ? '출근 처리 중…' : 'QR 스캔하고 출근'}
+              {submitting === 'in' ? t(locale, 'clockingIn') : t(locale, 'clockIn')}
             </button>
             <button
               type="button"
@@ -197,9 +204,9 @@ export function EmployeeHomePage() {
               disabled={submitting !== null}
               onClick={() => void onClock('out')}
             >
-              {submitting === 'out' ? '퇴근 처리 중…' : '퇴근하기'}
+              {submitting === 'out' ? t(locale, 'clockingOut') : t(locale, 'clockOut')}
             </button>
-            <p className="emp-hint">사무실 화면의 QR을 스캔하면 기록됩니다</p>
+            <p className="emp-hint">{t(locale, 'qrHint')}</p>
           </form>
 
           {actionError && (
@@ -210,7 +217,9 @@ export function EmployeeHomePage() {
           {lastResult && (
             <div className="banner banner-success" role="status">
               <p className="success-label">
-                {lastResult.event_type === 'in' ? '출근' : '퇴근'} 완료
+                {lastResult.event_type === 'in'
+                  ? t(locale, 'clockInDone')
+                  : t(locale, 'clockOutDone')}
               </p>
               <p className="success-time">{formatChicagoTime(lastResult.recorded_at)}</p>
               <p className="muted">{lastResult.site_name}</p>
@@ -219,7 +228,7 @@ export function EmployeeHomePage() {
         </section>
 
         <section>
-          <div className="emp-section-title">이번 주 스케줄</div>
+          <div className="emp-section-title">{t(locale, 'weekSchedule')}</div>
           <div className="emp-week">
             {weekDates.map((d, i) => {
               const slot = weekSlots[d] ?? null
@@ -236,7 +245,7 @@ export function EmployeeHomePage() {
                           : 'emp-slot emp-slot-off'
                     }
                   >
-                    {slotShortLabel(slot)}
+                    {slotShortLabelI18n(locale, slot)}
                   </span>
                 </div>
               )
@@ -245,27 +254,33 @@ export function EmployeeHomePage() {
         </section>
 
         <section>
-          <div className="emp-section-title">최근 출결</div>
+          <div className="emp-section-title">{t(locale, 'recentAttendance')}</div>
           {recentError && (
             <p className="banner banner-error" role="alert">
               {recentError}
             </p>
           )}
           {!recentError && recentDays.length === 0 && (
-            <p className="muted">출결 기록이 아직 없습니다.</p>
+            <p className="muted">{t(locale, 'noAttendanceYet')}</p>
           )}
           {recentDays.map((day) => (
             <div key={day.workDate} className="emp-row">
               <div>
-                {formatYmdKoShort(day.workDate)}
+                {formatYmdShortI18n(locale, day.workDate)}
                 <small>
-                  {day.clockInHm ? `출근 ${day.clockInHm}` : '출근 —'}
+                  {day.clockInHm
+                    ? `${t(locale, 'clockInShort')} ${day.clockInHm}`
+                    : `${t(locale, 'clockInShort')} —`}
                   {' · '}
-                  {day.clockOutHm ? `퇴근 ${day.clockOutHm}` : day.open ? '근무중' : '퇴근 —'}
+                  {day.clockOutHm
+                    ? `${t(locale, 'clockOutShort')} ${day.clockOutHm}`
+                    : day.open
+                      ? t(locale, 'working')
+                      : `${t(locale, 'clockOutShort')} —`}
                 </small>
               </div>
               <span className={day.open ? 'pill-status pill-warn' : 'pill-status pill-ok'}>
-                {day.open ? '진행중' : '정상'}
+                {day.open ? t(locale, 'inProgress') : t(locale, 'ok')}
               </span>
             </div>
           ))}

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { normalizeLocale, t } from '../lib/i18n'
 import { formatSessionRemaining } from '../lib/sessionTimeout'
 
 /** Shared session timer + logout controls for employee/admin shells. */
 export function SessionControls() {
-  const { signOut, sessionIdleDeadline, extendSession } = useAuth()
+  const { profile, signOut, sessionIdleDeadline, extendSession } = useAuth()
+  const locale = normalizeLocale(profile?.locale)
   const [remainingMs, setRemainingMs] = useState<number | null>(null)
 
   useEffect(() => {
@@ -32,15 +34,15 @@ export function SessionControls() {
             className={warnLow ? 'session-remaining session-remaining-warn' : 'session-remaining'}
             aria-live="polite"
           >
-            세션 {formatSessionRemaining(remainingMs)}
+            {t(locale, 'session')} {formatSessionRemaining(remainingMs)}
           </span>
           <button type="button" className="btn-ghost btn-compact" onClick={() => void extendSession()}>
-            연장
+            {t(locale, 'extend')}
           </button>
         </>
       )}
       <button type="button" className="btn-ghost btn-compact" onClick={() => void signOut()}>
-        로그아웃
+        {t(locale, 'signOut')}
       </button>
     </div>
   )

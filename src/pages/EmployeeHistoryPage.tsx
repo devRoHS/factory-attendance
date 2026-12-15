@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EmployeeShell } from '../components/EmployeeShell'
+import { useAuth } from '../contexts/AuthContext'
 import { listMyEventsInRange, pairEventsIntoDays, type MyDayRecord } from '../lib/clock'
-import { getMyWeekSchedule, slotLabel } from '../lib/schedule'
+import { getMyWeekSchedule } from '../lib/schedule'
+import {
+  formatYearMonthI18n,
+  formatYmdShortI18n,
+  normalizeLocale,
+  slotLabelI18n,
+  t,
+} from '../lib/i18n'
 import {
   addDaysYmd,
   addMonthsYmd,
   chicagoTodayYmd,
   endOfMonthYmd,
-  formatYearMonthKo,
-  formatYmdKoShort,
   parseYmd,
   startOfMonthYmd,
   startOfWeekMonday,
@@ -24,6 +30,8 @@ function slotForDate(
 }
 
 export function EmployeeHistoryPage() {
+  const { profile } = useAuth()
+  const locale = normalizeLocale(profile?.locale)
   const today = chicagoTodayYmd()
   const [monthStart, setMonthStart] = useState(() => startOfMonthYmd(today))
   const [days, setDays] = useState<MyDayRecord[]>([])
@@ -83,23 +91,23 @@ export function EmployeeHistoryPage() {
   return (
     <EmployeeShell>
       <div className="emp-page">
-        <h1 className="emp-page-title">내 출결 기록</h1>
+        <h1 className="emp-page-title">{t(locale, 'myHistory')}</h1>
 
         <div className="emp-month-nav">
           <button
             type="button"
             className="emp-month-btn"
-            aria-label="이전 달"
+            aria-label={t(locale, 'prevMonth')}
             disabled={loading}
             onClick={() => setMonthStart(addMonthsYmd(monthStart, -1))}
           >
             ‹
           </button>
-          <b>{formatYearMonthKo(y, m)}</b>
+          <b>{formatYearMonthI18n(locale, y, m)}</b>
           <button
             type="button"
             className="emp-month-btn"
-            aria-label="다음 달"
+            aria-label={t(locale, 'nextMonth')}
             disabled={loading}
             onClick={() => setMonthStart(addMonthsYmd(monthStart, 1))}
           >
@@ -109,16 +117,22 @@ export function EmployeeHistoryPage() {
 
         <div className="emp-stat-row">
           <div className="emp-stat-card">
-            <small>근무일</small>
-            <b>{workedDays}일</b>
+            <small>{t(locale, 'workedDays')}</small>
+            <b>
+              {workedDays}
+              {t(locale, 'daysUnit')}
+            </b>
           </div>
           <div className="emp-stat-card">
-            <small>총 근무</small>
+            <small>{t(locale, 'totalHours')}</small>
             <b>{Math.round(totalHours)}h</b>
           </div>
           <div className="emp-stat-card">
-            <small>지각</small>
-            <b>{lateCount}회</b>
+            <small>{t(locale, 'late')}</small>
+            <b>
+              {lateCount}
+              {t(locale, 'timesUnit')}
+            </b>
           </div>
         </div>
 
@@ -127,10 +141,10 @@ export function EmployeeHistoryPage() {
             {error}
           </p>
         )}
-        {loading && <p className="muted">불러오는 중…</p>}
+        {loading && <p className="muted">{t(locale, 'loading')}</p>}
 
         {!loading && days.length === 0 && !error && (
-          <p className="muted">이달 출결 기록이 없습니다.</p>
+          <p className="muted">{t(locale, 'noMonthAttendance')}</p>
         )}
 
         {!loading &&
@@ -139,24 +153,28 @@ export function EmployeeHistoryPage() {
             return (
               <div key={day.workDate} className="emp-row">
                 <div>
-                  {formatYmdKoShort(day.workDate)}
-                  {slot ? ` · ${slotLabel(slot)}` : ''}
+                  {formatYmdShortI18n(locale, day.workDate)}
+                  {slot ? ` · ${slotLabelI18n(locale, slot)}` : ''}
                   <small>
-                    {day.clockInHm ? `출근 ${day.clockInHm}` : '출근 —'}
+                    {day.clockInHm
+                      ? `${t(locale, 'clockInShort')} ${day.clockInHm}`
+                      : `${t(locale, 'clockInShort')} —`}
                     {' · '}
-                    {day.clockOutHm ? `퇴근 ${day.clockOutHm}` : day.open ? '근무중' : '퇴근 —'}
+                    {day.clockOutHm
+                      ? `${t(locale, 'clockOutShort')} ${day.clockOutHm}`
+                      : day.open
+                        ? t(locale, 'working')
+                        : `${t(locale, 'clockOutShort')} —`}
                   </small>
                 </div>
                 <span className={day.open ? 'pill-status pill-warn' : 'pill-status pill-ok'}>
-                  {day.open ? '진행중' : '정상'}
+                  {day.open ? t(locale, 'inProgress') : t(locale, 'ok')}
                 </span>
               </div>
             )
           })}
 
-        <p className="emp-footnote">
-          기록이 다르면 관리자에게 수정을 요청하세요.
-        </p>
+        <p className="emp-footnote">{t(locale, 'historyFootnote')}</p>
       </div>
     </EmployeeShell>
   )

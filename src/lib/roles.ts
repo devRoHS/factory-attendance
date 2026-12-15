@@ -27,8 +27,13 @@ export function canAccessAdminDesk(role: UserRole | null | undefined): boolean {
   return role === 'master' || role === 'admin'
 }
 
-/** Write actions on admin pages (schedule, crews, accounts, QR mint). */
+/** Write actions on admin pages (schedule, crews, QR mint). */
 export function canWriteAdmin(role: UserRole | null | undefined): boolean {
+  return role === 'master'
+}
+
+/** Accounts tab + `/admin/employees` — Master only (admin must not see). */
+export function canAccessAccounts(role: UserRole | null | undefined): boolean {
   return role === 'master'
 }
 
