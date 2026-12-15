@@ -46,7 +46,10 @@ end;
 $$;
 
 -- Master-only staff directory (Accounts tab); include locale.
-create or replace function public.list_staff_directory()
+-- Must DROP first: CREATE OR REPLACE cannot change OUT/return row type (42P13).
+drop function if exists public.list_staff_directory();
+
+create function public.list_staff_directory()
 returns table (
   id uuid,
   full_name text,
