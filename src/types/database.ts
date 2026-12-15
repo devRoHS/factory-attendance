@@ -82,5 +82,5 @@ export const SHIFT_HOURS = {
   night: { start: '18:00', end: '06:00' },
 } as const
 
-/** Default rotating QR TTL (seconds) for kiosk auto-refresh. */
+/** Default rotating QR TTL (seconds) for kiosk auto-refresh (UI + mintQrToken client default). */
 export const DEFAULT_QR_TTL_SECONDS = 120

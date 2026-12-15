@@ -110,9 +110,6 @@ export function AdminLivePage() {
             <Link to="/admin/export" className="btn-secondary btn-linkish">
               Excel 다운로드
             </Link>
-            <Link to="/admin/qr" className="btn-primary btn-linkish">
-              사무실 QR 화면 열기
-            </Link>
           </div>
         </div>
 
