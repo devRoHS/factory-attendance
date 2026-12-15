@@ -32,6 +32,11 @@ export function canWriteAdmin(role: UserRole | null | undefined): boolean {
   return role === 'master'
 }
 
+/** Live desk clock-in/out for another employee (admin + master). */
+export function canDeskPunch(role: UserRole | null | undefined): boolean {
+  return role === 'master' || role === 'admin'
+}
+
 /** Accounts tab + `/admin/employees` — Master only (admin must not see). */
 export function canAccessAccounts(role: UserRole | null | undefined): boolean {
   return role === 'master'

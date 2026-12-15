@@ -277,6 +277,34 @@ export function formatChicagoHm(iso: string): string {
   return `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`
 }
 
+/** Current America/Chicago wall clock as `<input type="datetime-local">` value. */
+export function chicagoNowDatetimeLocal(): string {
+  const p = chicagoParts(new Date())
+  const ymd = `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
+  const hm = `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`
+  return `${ymd}T${hm}`
+}
+
+/**
+ * Parse a datetime-local string as America/Chicago wall time → UTC ISO.
+ * Accepts `YYYY-MM-DDTHH:mm` or `YYYY-MM-DDTHH:mm:ss`.
+ */
+export function chicagoDatetimeLocalToIso(value: string): string {
+  const trimmed = value.trim()
+  const [datePart, timePart] = trimmed.split('T')
+  if (!datePart || !timePart) {
+    throw new Error(`Invalid datetime-local: ${value}`)
+  }
+  const [hhRaw, mmRaw, ssRaw] = timePart.split(':')
+  const hour = Number(hhRaw)
+  const minute = Number(mmRaw)
+  const second = ssRaw == null || ssRaw === '' ? 0 : Number(ssRaw)
+  if (![hour, minute, second].every((n) => Number.isFinite(n))) {
+    throw new Error(`Invalid datetime-local: ${value}`)
+  }
+  return chicagoLocalToIso(datePart, hour, minute, second)
+}
+
 /** Duration between two ISO timestamps in decimal hours (1 decimal). */
 export function hoursBetween(startIso: string, endIso: string): number {
   const ms = new Date(endIso).getTime() - new Date(startIso).getTime()

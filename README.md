@@ -246,12 +246,14 @@ This page edits **who is on which crew**. The schedule editor (`/admin/schedule`
 
 Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some `attendance_events` (clock via Phase 2/3).
 
-### Live status
+### Live status + desk punch
 
 1. Sign in as **master** or **admin** → **실시간 현황** (`/admin/live`).
 2. Confirm today’s CT date and each active crew with today’s slot (Day / Night / Off / Not set).
-3. Members show **Clocked in** / **Not in** / **Clocked out** (or **Off** when the crew is Off) from events inside the slot window.
-4. Click **Refresh** after an employee clocks in/out on `/app`.
+3. Members show **근무중** / **미출근** / **퇴근** (or **휴무** when the crew is Off) from events inside the slot window.
+4. **데스크 출퇴근**: select employee (or **선택** on a row), optional site, edit **기록 시각 (CT)** (defaults to now), then **출근** or **퇴근**. Writes `attendance_events` with `method=manual` and `event_type` in/out (same types as QR).
+5. Requires migration `20251215000009_desk_punch_rls.sql` so **admin** (and master) can insert manual rows.
+6. Click **새로고침** after an employee clocks in/out on `/app` or after a desk punch.
 
 ### History
 
@@ -441,7 +443,9 @@ The idle timer is an **app idle timer**, separate from Supabase JWT expiry. If J
 
 Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
-RLS: employees see own attendance and read own crew schedule; **admin + master** read desk data; **writes** (schedule, memberships, profiles, QR table, attendance admin ops) require **master**; **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
+RLS: employees see own attendance and read own crew schedule; **admin + master** read desk data; **writes** (schedule, memberships, profiles, QR table) require **master**; **desk punches** on `/admin/live` — admin + master may insert `attendance_events` with `method=manual` (`event_type` in/out, editable `recorded_at` in America/Chicago); **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
+
+Apply migration `supabase/migrations/20251215000009_desk_punch_rls.sql` on the Supabase project so admin can insert manual desk punches (Pages deploy alone does not run SQL).
 
 ---
 

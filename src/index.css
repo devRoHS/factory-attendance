@@ -1643,12 +1643,56 @@ h3 {
   min-width: 860px;
 }
 
+.adm-grid-row-punch {
+  grid-template-columns: 1.3fr 1.2fr 1.2fr 0.8fr 0.9fr 1fr 0.7fr;
+  min-width: 980px;
+}
+
+.adm-grid-row-selected {
+  background: color-mix(in srgb, var(--accent) 8%, white);
+}
+
 .adm-grid-head {
   background: #f0f2f5;
   border-top: 0;
   font-size: 13px;
   font-weight: 700;
   color: #46515c;
+}
+
+.desk-punch-panel h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.desk-punch-panel .muted {
+  margin: 0 0 0.25rem;
+}
+
+.desk-punch-grid {
+  margin-top: 0.75rem;
+}
+
+.desk-punch-actions {
+  gap: 0.55rem;
+}
+
+.desk-punch-pick {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.desk-punch-panel input[type='datetime-local'] {
+  font: inherit;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  width: 100%;
+  box-sizing: border-box;
 }
 
 @media (max-width: 900px) {
