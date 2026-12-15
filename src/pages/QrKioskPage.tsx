@@ -393,6 +393,7 @@ export function QrKioskPage() {
               max={3600}
               step={30}
               value={ttlSeconds}
+              placeholder={String(DEFAULT_QR_TTL_SECONDS)}
               onChange={(e) =>
                 setTtlSeconds(Number(e.target.value) || DEFAULT_QR_TTL_SECONDS)
               }
