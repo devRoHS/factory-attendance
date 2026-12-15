@@ -1,11 +1,12 @@
 import { supabase } from './supabase'
 import { chicagoDayBoundsIso, chicagoYmdFromIso, formatChicagoHm, hoursBetween } from './time'
-import type {
-  AttendanceEvent,
-  AttendanceEventType,
-  ClockResult,
-  MintQrResult,
-  Site,
+import {
+  DEFAULT_QR_TTL_SECONDS,
+  type AttendanceEvent,
+  type AttendanceEventType,
+  type ClockResult,
+  type MintQrResult,
+  type Site,
 } from '../types/database'
 
 export interface MyDayRecord {
@@ -42,7 +43,7 @@ export async function listActiveSites(): Promise<{ data: Site[]; error: string |
 
 export async function mintQrToken(
   siteId: string,
-  ttlSeconds = 180,
+  ttlSeconds = DEFAULT_QR_TTL_SECONDS,
 ): Promise<{ data: MintQrResult | null; error: string | null }> {
   const { data, error } = await supabase.rpc('mint_qr_token', {
     p_site_id: siteId,

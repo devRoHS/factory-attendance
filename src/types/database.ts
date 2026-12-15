@@ -83,4 +83,4 @@ export const SHIFT_HOURS = {
 } as const
 
 /** Default rotating QR TTL (seconds) for kiosk auto-refresh. */
-export const DEFAULT_QR_TTL_SECONDS = 180
+export const DEFAULT_QR_TTL_SECONDS = 120
