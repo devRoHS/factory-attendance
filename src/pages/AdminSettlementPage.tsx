@@ -4,6 +4,7 @@ import { downloadBlob } from '../lib/exportWorkbook'
 import {
   buildMonthlySettlement,
   buildSettlementXlsx,
+  settlementXlsxFilename,
   capacityFootnote,
   formatVacancyDate,
   formatWon,
@@ -98,7 +99,7 @@ export function AdminSettlementPage() {
         settlement,
         unitPrice: unitPriceNum,
       })
-      const filename = `settlement_${settlement.monthStartYmd.slice(0, 7)}.xlsx`
+      const filename = settlementXlsxFilename(settlement.monthStartYmd)
       downloadBlob(filename, blob)
       setStatus(`${filename} 다운로드 완료.`)
     } catch (err) {

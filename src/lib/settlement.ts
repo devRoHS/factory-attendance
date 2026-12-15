@@ -562,55 +562,112 @@ export function formatVacancyDate(ymd: string): string {
   return formatYmdKoShort(ymd)
 }
 
+/** Download / sheet title for monthly vendor settlement Excel */
+export const SETTLEMENT_XLSX_TITLE = 'HKTP2 CS 월간정산'
+
+export function settlementXlsxFilename(monthStartYmd: string): string {
+  return `${SETTLEMENT_XLSX_TITLE}_${monthStartYmd.slice(0, 7)}.xlsx`
+}
+
 export async function buildSettlementXlsx(opts: {
   settlement: MonthlySettlement
   unitPrice: number | null
 }): Promise<Blob> {
+  const {
+    addBrandBanner,
+    autofitColumns,
+    styleDataCell,
+    styleHeaderRow,
+    styleMetricRow,
+  } = await import('./exportWorkbook')
   const ExcelJS = (await import('exceljs')).default
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'HYUNDAI MOVEX Factory Attendance'
+  workbook.title = SETTLEMENT_XLSX_TITLE
   workbook.created = new Date()
 
   const { settlement: s, unitPrice } = opts
   const deduction =
     unitPrice != null ? s.vacancyPersonDays * unitPrice : null
+  const periodLabel = `${s.year}년 ${s.month}월`
+  const bannerOpts = {
+    fromYmd: s.monthStartYmd,
+    toYmd: s.monthEndYmd,
+    title: `${SETTLEMENT_XLSX_TITLE} · ${periodLabel}`,
+  }
 
-  const summary = workbook.addWorksheet('월 정산 요약')
-  summary.addRow(['월 정산', `${s.year}년 ${s.month}월`])
-  summary.addRow(['시간대', 'America/Chicago'])
-  summary.addRow(['기간 (CT)', `${s.monthStartYmd} → ${s.monthEndYmd}`])
-  summary.addRow(['정원 인일', s.expectedPersonDays])
-  summary.addRow(['실출근 인일', s.presentPersonDays])
-  summary.addRow(['결원 인일', s.vacancyPersonDays])
-  summary.addRow([
-    '교대 슬롯',
-    `${s.shiftSlotCount}개 중 ${s.vacancyShiftCount}개에서 결원`,
-  ])
-  summary.addRow([
-    '1인일 단가',
-    unitPrice == null ? '(미입력)' : unitPrice,
-  ])
-  summary.addRow([
-    '공제 산정',
-    deduction == null
-      ? `${s.vacancyPersonDays} × 1인일 단가`
-      : deduction,
-  ])
-  summary.addRow([])
-  summary.addRow(['조', '구분', '근무일수', '정원 인일', '실출근', '결원'])
-  for (const c of s.crewSummaries) {
-    summary.addRow([
+  // --- Summary sheet ---
+  const summary = workbook.addWorksheet('월간정산 요약', {
+    views: [{ state: 'frozen', ySplit: 13 }],
+  })
+  await addBrandBanner(workbook, summary, { ...bannerOpts, mergeCols: 6 })
+
+  const metrics: Array<[string, string | number]> = [
+    ['대상 월', periodLabel],
+    ['정원 인일', s.expectedPersonDays],
+    ['실출근 인일', s.presentPersonDays],
+    ['결원 인일', s.vacancyPersonDays],
+    [
+      '교대 슬롯',
+      `${s.shiftSlotCount}개 중 ${s.vacancyShiftCount}개에서 결원`,
+    ],
+    ['1인일 단가', unitPrice == null ? '(미입력)' : unitPrice],
+    [
+      '공제 산정',
+      deduction == null
+        ? `${s.vacancyPersonDays} × 1인일 단가`
+        : deduction,
+    ],
+  ]
+  metrics.forEach(([label, value], idx) => {
+    styleMetricRow(summary.getRow(5 + idx), label, value)
+  })
+
+  const crewHeaders = ['조', '구분', '근무일수', '정원 인일', '실출근', '결원']
+  const crewHeaderRow = summary.getRow(13)
+  crewHeaders.forEach((h, i) => {
+    crewHeaderRow.getCell(i + 1).value = h
+  })
+  styleHeaderRow(crewHeaderRow, crewHeaders.length)
+
+  s.crewSummaries.forEach((c, idx) => {
+    const row = summary.getRow(14 + idx)
+    const zebra = idx % 2 === 1
+    const values: (string | number)[] = [
       c.crewName,
       c.slotLabel,
       c.workDays,
       c.expectedPersonDays,
       c.presentPersonDays,
       c.vacancyPersonDays,
-    ])
-  }
+    ]
+    const aligns: Array<'left' | 'center' | 'right'> = [
+      'left',
+      'center',
+      'center',
+      'right',
+      'right',
+      'right',
+    ]
+    values.forEach((v, i) => {
+      const cell = row.getCell(i + 1)
+      cell.value = v
+      styleDataCell(cell, { align: aligns[i]!, zebra })
+    })
+    row.height = 18
+  })
 
-  const vac = workbook.addWorksheet('결원 발생 교대')
-  vac.addRow([
+  autofitColumns(summary, 10, 28)
+  summary.getColumn(1).width = 16
+  summary.getColumn(2).width = 36
+
+  // --- Vacancy shifts sheet ---
+  const vac = workbook.addWorksheet('결원 발생 교대', {
+    views: [{ state: 'frozen', ySplit: 5 }],
+  })
+  await addBrandBanner(workbook, vac, { ...bannerOpts, mergeCols: 8 })
+
+  const vacHeaders = [
     '날짜',
     '조',
     '구분',
@@ -619,19 +676,48 @@ export async function buildSettlementXlsx(opts: {
     '결원',
     '사유',
     '상태',
-  ])
-  for (const row of s.vacancyShifts) {
-    vac.addRow([
-      formatVacancyDate(row.workDate),
-      shortCrewLabel(row.crewName),
-      row.slotLabel,
-      row.expected,
-      row.present,
-      row.vacancy,
-      row.reason,
-      row.status,
-    ])
-  }
+  ]
+  const vacHeaderRow = vac.getRow(5)
+  vacHeaders.forEach((h, i) => {
+    vacHeaderRow.getCell(i + 1).value = h
+  })
+  styleHeaderRow(vacHeaderRow, vacHeaders.length)
+
+  s.vacancyShifts.forEach((r, idx) => {
+    const row = vac.getRow(6 + idx)
+    const zebra = idx % 2 === 1
+    const values: (string | number)[] = [
+      formatVacancyDate(r.workDate),
+      shortCrewLabel(r.crewName),
+      r.slotLabel,
+      r.expected,
+      r.present,
+      r.vacancy,
+      r.reason,
+      r.status,
+    ]
+    const aligns: Array<'left' | 'center' | 'right'> = [
+      'center',
+      'center',
+      'center',
+      'center',
+      'center',
+      'center',
+      'left',
+      'center',
+    ]
+    values.forEach((v, i) => {
+      const cell = row.getCell(i + 1)
+      cell.value = v
+      styleDataCell(cell, { align: aligns[i]!, zebra })
+    })
+    row.height = 18
+  })
+
+  autofitColumns(vac, 8, 24)
+  vac.getColumn(1).width = 14
+  vac.getColumn(7).width = 22
+  vac.getColumn(8).width = 12
 
   const buffer = await workbook.xlsx.writeBuffer()
   return new Blob([buffer], {

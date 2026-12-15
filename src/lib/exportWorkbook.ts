@@ -11,7 +11,12 @@ const BORDER_COLOR = 'B0BEC8'
 const HEADER_FONT = 'Calibri'
 const BODY_FONT = 'Calibri'
 
-const thinBorder: Partial<ExcelJS.Borders> = {
+export const EXCEL_BRAND_BLUE = BRAND_BLUE
+export const EXCEL_HEADER_FONT = HEADER_FONT
+export const EXCEL_BODY_FONT = BODY_FONT
+export const EXCEL_APP_TIMEZONE_LABEL = 'America/Chicago'
+
+export const excelThinBorder: Partial<ExcelJS.Borders> = {
   top: { style: 'thin', color: { argb: `FF${BORDER_COLOR}` } },
   left: { style: 'thin', color: { argb: `FF${BORDER_COLOR}` } },
   bottom: { style: 'thin', color: { argb: `FF${BORDER_COLOR}` } },
@@ -30,7 +35,11 @@ const zebraFill: ExcelJS.Fill = {
   fgColor: { argb: `FF${ZEBRA_BLUE}` },
 }
 
-const APP_TIMEZONE_LABEL = 'America/Chicago'
+const labelFill: ExcelJS.Fill = {
+  type: 'pattern',
+  pattern: 'solid',
+  fgColor: { argb: 'FFF1F5F9' },
+}
 
 let logoBufferPromise: Promise<ArrayBuffer> | null = null
 
@@ -44,7 +53,7 @@ function loadLogoBuffer(): Promise<ArrayBuffer> {
   return logoBufferPromise
 }
 
-function styleHeaderRow(row: ExcelJS.Row, colCount: number) {
+export function styleHeaderRow(row: ExcelJS.Row, colCount: number) {
   row.height = 22
   row.font = {
     name: HEADER_FONT,
@@ -56,11 +65,11 @@ function styleHeaderRow(row: ExcelJS.Row, colCount: number) {
   for (let c = 1; c <= colCount; c++) {
     const cell = row.getCell(c)
     cell.fill = headerFill
-    cell.border = thinBorder
+    cell.border = excelThinBorder
   }
 }
 
-function styleDataCell(
+export function styleDataCell(
   cell: ExcelJS.Cell,
   opts: {
     align: 'left' | 'center' | 'right'
@@ -68,7 +77,7 @@ function styleDataCell(
     bold?: boolean
   },
 ) {
-  cell.border = thinBorder
+  cell.border = excelThinBorder
   cell.font = {
     name: BODY_FONT,
     size: 10,
@@ -79,7 +88,40 @@ function styleDataCell(
   if (opts.zebra) cell.fill = zebraFill
 }
 
-function autofitColumns(sheet: ExcelJS.Worksheet, min = 10, max = 28) {
+/** Label | value rows used in settlement summary KPIs */
+export function styleMetricRow(
+  row: ExcelJS.Row,
+  label: string,
+  value: string | number,
+) {
+  row.height = 18
+  const labelCell = row.getCell(1)
+  labelCell.value = label
+  labelCell.border = excelThinBorder
+  labelCell.fill = labelFill
+  labelCell.font = {
+    name: BODY_FONT,
+    size: 10,
+    bold: true,
+    color: { argb: 'FF1A1A1A' },
+  }
+  labelCell.alignment = { vertical: 'middle', horizontal: 'left' }
+
+  const valueCell = row.getCell(2)
+  valueCell.value = value
+  valueCell.border = excelThinBorder
+  valueCell.font = {
+    name: BODY_FONT,
+    size: 10,
+    color: { argb: 'FF1A1A1A' },
+  }
+  valueCell.alignment = {
+    vertical: 'middle',
+    horizontal: typeof value === 'number' ? 'right' : 'left',
+  }
+}
+
+export function autofitColumns(sheet: ExcelJS.Worksheet, min = 10, max = 28) {
   sheet.columns.forEach((col) => {
     let longest = min
     col.eachCell?.({ includeEmpty: true }, (cell) => {
@@ -96,10 +138,10 @@ function autofitColumns(sheet: ExcelJS.Worksheet, min = 10, max = 28) {
   })
 }
 
-async function addBrandBanner(
+export async function addBrandBanner(
   workbook: ExcelJS.Workbook,
   sheet: ExcelJS.Worksheet,
-  opts: { fromYmd: string; toYmd: string; title: string },
+  opts: { fromYmd: string; toYmd: string; title: string; mergeCols?: number },
 ) {
   const logo = await loadLogoBuffer()
   const imageId = workbook.addImage({
@@ -107,13 +149,15 @@ async function addBrandBanner(
     extension: 'png',
   })
 
+  const mergeCols = opts.mergeCols ?? 4
+
   // Logo row + title/meta rows above table content
   sheet.getRow(1).height = 36
   sheet.getRow(2).height = 18
   sheet.getRow(3).height = 18
-  sheet.mergeCells(1, 1, 1, 4)
-  sheet.mergeCells(2, 1, 2, 4)
-  sheet.mergeCells(3, 1, 3, 4)
+  sheet.mergeCells(1, 1, 1, mergeCols)
+  sheet.mergeCells(2, 1, 2, mergeCols)
+  sheet.mergeCells(3, 1, 3, mergeCols)
 
   sheet.addImage(imageId, {
     tl: { col: 0, row: 0 },
@@ -131,7 +175,7 @@ async function addBrandBanner(
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' }
 
   const metaCell = sheet.getCell(3, 1)
-  metaCell.value = `시간대: ${APP_TIMEZONE_LABEL}  ·  기간 (CT): ${opts.fromYmd} → ${opts.toYmd}`
+  metaCell.value = `시간대: ${EXCEL_APP_TIMEZONE_LABEL}  ·  기간 (CT): ${opts.fromYmd} → ${opts.toYmd}`
   metaCell.font = {
     name: BODY_FONT,
     size: 10,
