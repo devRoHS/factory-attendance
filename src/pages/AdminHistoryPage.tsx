@@ -94,8 +94,11 @@ export function AdminHistoryPage() {
   return (
     <AdminShell>
       <section className="panel">
-        <h2>출결 이력</h2>
-        <p className="muted">직원·조·현장·CT 날짜 범위로 필터합니다.</p>
+        <h2>History</h2>
+        <p className="muted">
+          Raw punch audit (QR / manual). Master only · filter by employee, crew,
+          site, CT date range.
+        </p>
 
         <form className="filter-grid" onSubmit={(e) => void onSearch(e)}>
           <label>

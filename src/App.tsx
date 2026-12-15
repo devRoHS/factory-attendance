@@ -11,13 +11,14 @@ import { AdminSchedulePage } from './pages/AdminSchedulePage'
 import { AdminLivePage } from './pages/AdminLivePage'
 import { AdminHistoryPage } from './pages/AdminHistoryPage'
 import { AdminExportPage } from './pages/AdminExportPage'
+import { AdminSettlementPage } from './pages/AdminSettlementPage'
 import { AdminCrewsPage } from './pages/AdminCrewsPage'
 import { AdminEmployeesPage } from './pages/AdminEmployeesPage'
 import { QrKioskPage } from './pages/QrKioskPage'
 import { ADMIN_DESK_ROLES, QR_KIOSK_ROLES } from './lib/roles'
 import type { UserRole } from './types/database'
 
-/** Accounts provisioning — Master only (admin must not open create routes). */
+/** Accounts + raw History — Master only (admin must not open). */
 const MASTER_ONLY: UserRole[] = ['master']
 
 export default function App() {
@@ -85,7 +86,7 @@ export default function App() {
           <Route
             path="/admin/history"
             element={
-              <ProtectedRoute role={ADMIN_DESK_ROLES}>
+              <ProtectedRoute role={MASTER_ONLY}>
                 <AdminHistoryPage />
               </ProtectedRoute>
             }
@@ -95,6 +96,14 @@ export default function App() {
             element={
               <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminExportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/settlement"
+            element={
+              <ProtectedRoute role={ADMIN_DESK_ROLES}>
+                <AdminSettlementPage />
               </ProtectedRoute>
             }
           />
