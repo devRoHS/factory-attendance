@@ -347,32 +347,6 @@ export function QrKioskPage() {
 
   const setup = (
     <>
-      <section className="panel panel-kiosk">
-        <h2>입구 폰 키오스크</h2>
-        <p>
-          입구 예비 폰용 전체화면 회전 QR입니다. QR은 출퇴근 딥링크(
-          <code>/app?token=…</code>)를 담아 직원 카메라 앱이 출근 화면을 열 수
-          있게 합니다. 토큰을 붙여 넣을 수도 있습니다.
-        </p>
-        {kioskOnly ? (
-          <p className="muted">
-            이 계정은 키오스크만 실행할 수 있습니다. 실시간·이력·내보내기·스케줄
-            관리 화면은 열 수 없습니다.
-          </p>
-        ) : (
-          <p className="muted">
-            입구 폰에는 전용 <code>kiosk</code> Auth 사용자를 권장합니다 (README).
-            {!canMint && (
-              <>
-                {' '}
-                <strong>조회 전용</strong> — QR 발급은 Master/키오스크만
-                가능합니다.
-              </>
-            )}
-          </p>
-        )}
-      </section>
-
       <section className="panel panel-spaced">
         <h2>화면 시작</h2>
         <p className="muted">

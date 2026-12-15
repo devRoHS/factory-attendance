@@ -287,7 +287,7 @@ Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00�
 1. Deploy or open the app URL on the **spare entrance phone** (Chrome/Samsung Internet preferred).
 2. Sign in as the dedicated **kiosk** user (preferred) — or admin if you have not created the kiosk account yet. Prefer kiosk so employees who touch the phone cannot reach live/history/export.
 3. You should be on **QR kiosk** (`/admin/qr`). Kiosk users cannot leave this page via in-app nav.
-4. Choose site + TTL (default 180s) → **Start kiosk display**.
+4. Choose site + TTL (default 120s) → **Start kiosk display**.
 5. Tap **Fullscreen** if the browser did not enter fullscreen automatically.
 6. Pin the screen (below) so Back / Home do not escape the browser.
 7. Employees scan the large QR with their phone camera (opens `/app?token=…`) or paste the raw token on `/app`.
