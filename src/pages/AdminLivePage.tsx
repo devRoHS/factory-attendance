@@ -219,10 +219,17 @@ export function AdminLivePage() {
       .map((r) => nameById.get(r.employeeId) ?? r.employeeId.slice(0, 8))
       .join(', ')
     const sampleIso = ok[0]?.data?.recorded_at ?? recordedAtIso
+    const replacedCount = ok.filter((r) => r.replaced).length
+    const actionVerb =
+      replacedCount === ok.length
+        ? '시간 수정됨'
+        : replacedCount > 0
+          ? '기록·수정됨'
+          : '기록됨'
     setPunchOk(
       ok.length === 1
-        ? `${okNames} · ${label} 기록됨 (${formatChicagoDateTime(sampleIso)})`
-        : `${ok.length}명 ${label} 기록됨 · ${okNames} (${formatChicagoDateTime(sampleIso)})`,
+        ? `${okNames} · ${label} ${actionVerb} (${formatChicagoDateTime(sampleIso)})`
+        : `${ok.length}명 ${label} ${actionVerb} · ${okNames} (${formatChicagoDateTime(sampleIso)})`,
     )
     setRecordedLocal(chicagoNowDatetimeLocal())
     // Soft refresh keeps the table mounted so status updates in place.
@@ -309,6 +316,8 @@ export function AdminLivePage() {
             <h2 id="desk-punch-heading">데스크 출퇴근</h2>
             <p className="muted">
               표에서 여러 명을 선택하거나 아래에서 추가한 뒤 출근·퇴근을 기록합니다.
+              이미 출근(또는 퇴근) 상태면 같은 버튼을 다시 눌러 기록 시각을 수정합니다 —
+              두 번째 출근 기록이 생기지 않습니다.
             </p>
 
             <div className="filter-grid desk-punch-grid">

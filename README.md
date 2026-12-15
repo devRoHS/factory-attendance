@@ -66,9 +66,10 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251215000008_profile_locale.sql` ← **`profiles.locale` KR|EN** + master-only directory
    - `supabase/migrations/20251215000009_desk_punch_rls.sql` ← admin/master desk punch inserts
    - `supabase/migrations/20251215000010_rename_site_hk_tp2.sql` ← site label **HK TP2** (was Main Factory)
+   - `supabase/migrations/20251215000011_desk_punch_update_rls.sql` ← admin/master desk time corrections (update/delete)
 3. Then run `supabase/seed.sql` (creates HK TP2 site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251215000010_rename_site_hk_tp2.sql` to rename the site).
+If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251215000011_desk_punch_update_rls.sql` for desk time edits).
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -254,8 +255,9 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 2. Confirm today’s CT date and each active crew with today’s slot (Day / Night / Off / Not set).
 3. Members show **근무중** / **미출근** / **퇴근** (or **휴무** when the crew is Off). Assigned Day/Night shifts mark **지각** when the first clock-in is more than 10 minutes after 06:00 (day) or 18:00 (night) CT.
 4. **데스크 출퇴근**: select employee (or **선택** on a row), optional site, edit **기록 시각 (CT)** (defaults to now), then **출근** or **퇴근**. Writes `attendance_events` with `method=manual` and `event_type` in/out (same types as QR).
-5. Requires migration `20251215000009_desk_punch_rls.sql` so **admin** (and master) can insert manual rows.
-6. Click **새로고침** after an employee clocks in/out on `/app` or after a desk punch.
+5. **시간 수정**: if the employee is already clocked in, pressing **출근** again **updates** the open clock-in time (and re-evaluates 지각) instead of inserting a second `in`. Same for **퇴근** while already out. Live / History / Export then share that effective punch.
+6. Requires migrations `20251215000009_desk_punch_rls.sql` (insert) and `20251215000011_desk_punch_update_rls.sql` (update/delete for corrections) so **admin** (and master) can write desk punches.
+7. Click **새로고침** after an employee clocks in/out on `/app` or after a desk punch.
 
 ### History
 
@@ -446,9 +448,9 @@ The idle timer is an **app idle timer**, separate from Supabase JWT expiry. If J
 
 Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
-RLS: employees see own attendance and read own crew schedule; **admin + master** read desk data; **writes** (schedule, memberships, profiles, QR table) require **master**; **desk punches** on `/admin/live` — admin + master may insert `attendance_events` with `method=manual` (`event_type` in/out, editable `recorded_at` in America/Chicago); **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
+RLS: employees see own attendance and read own crew schedule; **admin + master** read desk data; **writes** (schedule, memberships, profiles, QR table) require **master**; **desk punches** on `/admin/live` — admin + master may insert/update/delete `attendance_events` for desk corrections (`method=manual` on insert/update, editable `recorded_at` in America/Chicago); **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
 
-Apply migration `supabase/migrations/20251215000009_desk_punch_rls.sql` on the Supabase project so admin can insert manual desk punches (Pages deploy alone does not run SQL).
+Apply migrations `supabase/migrations/20251215000009_desk_punch_rls.sql` and `supabase/migrations/20251215000011_desk_punch_update_rls.sql` on the Supabase project so admin can insert and correct manual desk punches (Pages deploy alone does not run SQL).
 
 ---
 
