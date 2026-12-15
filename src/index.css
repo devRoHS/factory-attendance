@@ -1966,23 +1966,3 @@ h3 {
   padding: 16px 20px 20px;
 }
 
-.settle-steps {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.settle-step {
-  flex: 1;
-  min-width: 140px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: 13px;
-  background: #fff;
-  color: var(--muted);
-}
-
-.settle-step b {
-  color: var(--ink);
-}
