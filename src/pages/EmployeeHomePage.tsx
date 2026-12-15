@@ -72,7 +72,7 @@ export function EmployeeHomePage() {
     setLastResult(null)
     const trimmed = token.trim()
     if (!trimmed) {
-      setActionError('Enter or paste the QR token from the entrance display.')
+      setActionError('입구 화면의 QR 토큰을 입력하거나 붙여 넣으세요.')
       return
     }
     setSubmitting(eventType)
@@ -92,16 +92,16 @@ export function EmployeeHomePage() {
   }
 
   return (
-    <AppShell title="My day" roleLabel="Employee">
+    <AppShell title="오늘" roleLabel="직원">
       <section className="panel">
-        <h2>Welcome{profile ? `, ${profile.full_name}` : ''}</h2>
+        <h2>안녕하세요{profile ? `, ${profile.full_name}` : ''}</h2>
         <p className="muted">
-          Timezone: <strong>{APP_TIMEZONE}</strong>. Day{' '}
-          {SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}, Night{' '}
+          시간대: <strong>{APP_TIMEZONE}</strong>. 주간{' '}
+          {SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}, 야간{' '}
           {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end}.
         </p>
 
-        {scheduleLoading && <p className="muted">Loading today&apos;s schedule…</p>}
+        {scheduleLoading && <p className="muted">오늘 일정 불러오는 중…</p>}
         {scheduleError && (
           <p className="banner banner-error" role="alert">
             {scheduleError}
@@ -109,11 +109,11 @@ export function EmployeeHomePage() {
         )}
         {!scheduleLoading && !scheduleError && (
           <div className="today-schedule">
-            <p className="muted">Today (CT{todayDate ? ` · ${todayDate}` : ''})</p>
+            <p className="muted">오늘 (CT{todayDate ? ` · ${todayDate}` : ''})</p>
             {todayCrew ? (
               <>
                 <p className="today-crew">
-                  Crew <strong>{todayCrew.name}</strong>
+                  조 <strong>{todayCrew.name}</strong>
                 </p>
                 <p className="today-slot">
                   <span className={`slot-badge slot-${todaySlot ?? 'empty'}`}>
@@ -124,32 +124,32 @@ export function EmployeeHomePage() {
               </>
             ) : (
               <p className="banner banner-warn">
-                No active crew membership. Ask an admin to assign you to a crew.
+                활성 조 배정이 없습니다. 관리자에게 조 배정을 요청하세요.
               </p>
             )}
             <p className="admin-nav">
-              <Link to="/app/schedule">View my week</Link>
+              <Link to="/app/schedule">내 주간 일정</Link>
             </p>
           </div>
         )}
       </section>
 
       <section className="panel panel-spaced">
-        <h2>Clock in / out</h2>
+        <h2>출퇴근</h2>
         <p className="muted">
-          Scan the entrance QR (opens this page with the token) or paste the
-          raw token, then choose Clock in or Clock out.
+          입구 QR을 스캔하거나(이 페이지로 토큰 포함 이동) 토큰을 붙여 넣은 뒤
+          출근/퇴근을 선택하세요.
         </p>
 
         <form className="stack" onSubmit={onSubmit}>
           <label>
-            QR token
+            QR 토큰
             <input
               type="text"
               name="qr_token"
               autoComplete="off"
               spellCheck={false}
-              placeholder="Paste token from entrance QR"
+              placeholder="입구 QR 토큰 붙여넣기"
               value={token}
               onChange={(e) => setToken(e.target.value)}
               disabled={submitting !== null}
@@ -163,7 +163,7 @@ export function EmployeeHomePage() {
               disabled={submitting !== null}
               onClick={() => void onClock('in')}
             >
-              {submitting === 'in' ? 'Clocking in…' : 'Clock in'}
+              {submitting === 'in' ? '출근 처리 중…' : '출근하기'}
             </button>
             <button
               type="button"
@@ -171,7 +171,7 @@ export function EmployeeHomePage() {
               disabled={submitting !== null}
               onClick={() => void onClock('out')}
             >
-              {submitting === 'out' ? 'Clocking out…' : 'Clock out'}
+              {submitting === 'out' ? '퇴근 처리 중…' : '퇴근하기'}
             </button>
           </div>
         </form>
@@ -185,7 +185,7 @@ export function EmployeeHomePage() {
         {lastResult && (
           <div className="banner banner-success" role="status">
             <p className="success-label">
-              Clocked {lastResult.event_type === 'in' ? 'in' : 'out'}
+              {lastResult.event_type === 'in' ? '출근' : '퇴근'} 완료
             </p>
             <p className="success-time">{formatChicagoTime(lastResult.recorded_at)}</p>
             <p className="muted">
@@ -196,22 +196,22 @@ export function EmployeeHomePage() {
       </section>
 
       <section className="panel panel-spaced">
-        <h2>My recent events</h2>
-        {eventsLoading && <p className="muted">Loading…</p>}
+        <h2>최근 출결</h2>
+        {eventsLoading && <p className="muted">불러오는 중…</p>}
         {eventsError && (
           <p className="banner banner-error" role="alert">
             {eventsError}
           </p>
         )}
         {!eventsLoading && !eventsError && events.length === 0 && (
-          <p className="muted">No attendance events yet.</p>
+          <p className="muted">출결 기록이 아직 없습니다.</p>
         )}
         {events.length > 0 && (
           <ul className="event-list">
             {events.map((ev) => (
               <li key={ev.id}>
                 <span className={`event-type event-${ev.event_type}`}>
-                  {ev.event_type === 'in' ? 'In' : 'Out'}
+                  {ev.event_type === 'in' ? '출근' : '퇴근'}
                 </span>
                 <span className="event-main">
                   <strong>{formatChicagoDateTime(ev.recorded_at)}</strong>

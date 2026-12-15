@@ -5,10 +5,11 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
-**Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as full admin.  
-**Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **Sign out** clears the session.  
-**Admin session timeout:** admin idle out after **20 minutes** (header countdown + **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
-**Account provisioning:** admin creates **employee** or **admin** logins on `/admin/employees` (full email typed by admin). Kiosk stays Dashboard-only.  
+**Roles:** `master` (full write) · `admin` (desk view / 권한 조회 only) · `employee` · `kiosk`.  
+**Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master.  
+**Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** clears the session.  
+**Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
+**Account provisioning:** **master** creates **employee** or **admin** logins on `/admin/employees` (full email typed by master). Promote the first master via SQL. Kiosk stays Dashboard-only.  
 **Still later:** polish, location soft.
 
 ---
@@ -42,7 +43,7 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
 2. Name it (e.g. `factory-attendance`), pick a strong DB password, choose a region close to the plant.
 3. Wait until the project is ready.
 
-### 2. Disable self-signup (admin creates accounts only)
+### 2. Disable self-signup (master creates accounts only)
 
 1. **Authentication** → **Providers** → **Email**.
 2. Ensure Email is enabled.
@@ -55,13 +56,14 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
 1. Open **SQL Editor**.
 2. Paste and run, in order:
    - `supabase/migrations/20251212000001_initial_schema.sql` — includes `shift_assignments` (crew × CT `work_date` × day|night|off)
-   - `supabase/migrations/20251212000002_rls.sql` — admin write / employees read own crew’s assignments
+   - `supabase/migrations/20251212000002_rls.sql` — baseline RLS (later overridden by master migration)
    - `supabase/migrations/20251212000003_clock_qr_rpcs.sql` ← Phase 2 (mint + clock RPCs)
    - `supabase/migrations/20251212000004_kiosk_role.sql` ← **kiosk role** (enum + RLS + mint/clock RPC updates)
-   - `supabase/migrations/20251213000005_employee_directory.sql` ← **employee directory RPC** (admin list for `/admin/employees`)
+   - `supabase/migrations/20251213000005_employee_directory.sql` ← **employee directory RPC** (desk list for `/admin/employees`)
+   - `supabase/migrations/20251214000006_master_role.sql` ← **master role** (writes = master; admin = read desk)
 3. Then run `supabase/seed.sql` (creates Main Factory site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251213000005_employee_directory.sql` for employee provisioning).
+If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251214000006_master_role.sql` for master RBAC).
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -79,24 +81,37 @@ VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
 
 Restart `npm run dev` after changing env.
 
-### 5. Create your admin user
+### 5. Create your **master** user (HakSeung)
 
-1. **Authentication** → **Users** → **Add user** (email + password). Optionally set user metadata `full_name` and `role` (`admin`) so the profile trigger picks them up.
-2. If the profile was created as `employee`, promote in SQL Editor:
+1. Apply migration `20251214000006_master_role.sql` (SQL Editor) if you have not already.
+2. **Authentication** → **Users** → **Add user** (email + password), or use an existing account.
+3. Promote to master in SQL Editor (UI does not create `master`):
+
+```sql
+-- Promote HakSeung (or first owner) to master — replace email or use auth UUID
+update public.profiles
+set role = 'master',
+    is_active = true
+where id = (
+  select id from auth.users where email = '<HakSeung-login-email>'
+);
+```
+
+Or by Auth user UUID from the dashboard:
 
 ```sql
 update public.profiles
-set role = 'admin',
-    full_name = 'Admin User',
+set role = 'master',
     is_active = true
 where id = '<paste-auth-user-uuid-from-dashboard>';
 ```
 
-3. Sign in at `/login`. You should land on `/admin`.
+4. Sign in at `/login`. You should land on `/admin` with full write UI.
+5. Optional: create a separate `admin` (view-only) account from **계정** for desk staff.
 
 ### 6. Create the entrance **kiosk** user (recommended)
 
-Do **not** leave a full admin session on the spare entrance phone. Use a dedicated Auth user with `profiles.role = 'kiosk'`.
+Do **not** leave a master session on the spare entrance phone. Use a dedicated Auth user with `profiles.role = 'kiosk'`.
 
 1. Apply migration `20251212000004_kiosk_role.sql` (SQL Editor) if you have not already.
 2. **Authentication** → **Users** → **Add user** (e.g. `kiosk@your-factory.local` + strong password).
@@ -114,11 +129,11 @@ where id = '<paste-kiosk-auth-user-uuid-from-dashboard>';
 
 4. On the entrance phone: sign in as that kiosk user → you land on `/admin/qr` only.
 5. Confirm the account **cannot** open `/admin`, `/admin/live`, `/admin/history`, `/admin/export`, `/admin/schedule`, `/admin/crews`, `/admin/employees`, or `/app` (ProtectedRoute bounces back to `/admin/qr`).
-6. RLS: kiosk may call `mint_qr_token` and read active sites; it cannot read attendance history, edit schedules, manage crew membership, export, or manage users.
+6. RLS: kiosk may call `mint_qr_token` and read active sites; it cannot read attendance history, edit schedules, manage crew membership, export, or manage users. Admin (view desk) also cannot mint — only **master** or **kiosk**.
 
 ### 7. Deploy Edge Function: `create-account` (required for in-app provisioning)
 
-The browser must **never** receive the `service_role` key. Creating Auth users uses a Supabase Edge Function that checks the caller is an **admin**, then calls `auth.admin.createUser` with the service role.
+The browser must **never** receive the `service_role` key. Creating Auth users uses a Supabase Edge Function that checks the caller is **master**, then calls `auth.admin.createUser` with the service role.
 
 1. Install the [Supabase CLI](https://supabase.com/docs/guides/cli) and log in (`supabase login`).
 2. Link the project (once):
@@ -152,28 +167,28 @@ The browser must **never** receive the `service_role` key. Creating Auth users u
    supabase functions deploy create-account --project-ref <YOUR_PROJECT_REF>
    ```
 
-5. Apply SQL `supabase/migrations/20251213000005_employee_directory.sql` in the SQL Editor if you have not already (admin-only `list_staff_directory`).
+5. Apply SQL `supabase/migrations/20251213000005_employee_directory.sql` and `20251214000006_master_role.sql` if you have not already (`list_staff_directory` for desk; master write policies).
 
 6. Confirm **Authentication → Providers** still has public sign-up **disabled**.
 
 ### 8. Create employee or admin accounts in the app (preferred)
 
-1. Sign in as **admin** → **Accounts** (`/admin/employees`).
+1. Sign in as **master** → **계정** (`/admin/employees`).
 2. Enter **display name**, full **email** (exactly what they will type at login), **temporary password**, and **role** (`employee` or `admin`).
 3. Optional **crew** appears only for **employee** (effective today, `America/Chicago`).
 4. Submit → copy the shown email + password once and share off-band.
 5. Login uses that email as entered — no short-ID mapping and no automatic domain.
 
-**Kiosk** accounts stay in the Supabase Auth dashboard (step 6). This form never creates `kiosk`.
+**Kiosk** accounts stay in the Supabase Auth dashboard (step 6). This form never creates `kiosk` or `master` (promote master via SQL in step 5).
 
 ### 9. Optional placeholder employees via Dashboard (no real PII)
 
 Prefer step 8. If you still use the Dashboard:
 
 1. Add Auth users like `employee-a1@example.com` with metadata `{ "full_name": "Employee A1" }`.
-2. Attach them to crews in the app (**Admin → Crew membership**) or with SQL (see comments in `supabase/seed.sql`).
+2. Attach them to crews in the app (**조 배정**) or with SQL (see comments in `supabase/seed.sql`).
 
-Example membership SQL (replace the profile UUID) — prefer the admin UI after deploy:
+Example membership SQL (replace the profile UUID) — prefer the master UI after deploy:
 
 ```sql
 insert into public.crew_memberships (crew_id, employee_id, valid_from)
@@ -190,11 +205,11 @@ values (
 
 | Piece | Details |
 |-------|---------|
-| Email | Admin types the full Auth email; nothing is appended |
+| Email | Master types the full Auth email; nothing is appended |
 | Login UX | Email as provisioned (trimmed); no short-ID → domain mapping |
-| Create path | Edge Function `create-account` + admin JWT; service role only on the function |
-| Roles | `employee` \| `admin` from the UI; **not** `kiosk` |
-| Directory | RPC `list_staff_directory()` (admin); name, email, role, today’s crew |
+| Create path | Edge Function `create-account` + **master** JWT; service role only on the function |
+| Roles | `employee` \| `admin` from the UI; **not** `kiosk` or `master` |
+| Directory | RPC `list_staff_directory()` (admin + master read); name, email, role, today’s crew |
 | Crew | Optional; only when role = employee |
 
 ---
@@ -203,7 +218,7 @@ values (
 
 Requires Phase 1 schema/RLS (`crew_memberships_write_admin`) and seeded crews. No new migration.
 
-1. Sign in as **admin** → **Crew membership** (`/admin/crews`).
+1. Sign in as **master** → **조 배정** (`/admin/crews`).
 2. Confirm each active crew lists today’s members (America/Chicago).
 3. **Unassigned** lists active employees with no membership covering today.
 4. Use **Move to…** / **Assign to…** to place someone on a crew effective today (prior open membership ends yesterday CT; new row `valid_from` = today).
@@ -220,7 +235,7 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 
 ### Live status
 
-1. Sign in as **admin** → **Live status** (`/admin/live`).
+1. Sign in as **master** or **admin** → **실시간 현황** (`/admin/live`).
 2. Confirm today’s CT date and each active crew with today’s slot (Day / Night / Off / Not set).
 3. Members show **Clocked in** / **Not in** / **Clocked out** (or **Off** when the crew is Off) from events inside the slot window.
 4. Click **Refresh** after an employee clocks in/out on `/app`.
@@ -246,7 +261,7 @@ Employees never see these admin routes (ProtectedRoute + RLS).
 ### Admin week edit
 
 1. Ensure Phase 1 schema/RLS + seed (Crew A–D) are applied.
-2. Sign in as **admin** → **Schedule editor** (`/admin/schedule`).
+2. Sign in as **master** → **스케줄 편집** (`/admin/schedule`) to save; admin may view only.
 3. Use **Prev / This / Next week** (Mon–Sun, America/Chicago calendar dates).
 4. For each crew × date, choose **Day**, **Night**, **Off**, or leave **—** (unset).
 5. Optional: **Copy previous week** to paint the current grid from last week’s slots.
@@ -342,11 +357,11 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 
 **Security notes**
 
-- RPCs: `mint_qr_token` (admin or kiosk) and `clock_with_qr` (active employee/admin; kiosk denied).
+- RPCs: `mint_qr_token` (**master** or kiosk) and `clock_with_qr` (active employee/admin/master; kiosk denied).
 - Validation is **sha256 hash compare** inside `SECURITY DEFINER` functions — employees/kiosk never `SELECT` `qr_tokens` directly.
 - Raw token appears only in the mint response (and on the kiosk screen until rotation).
 - QR image encodes the **deep link** (origin + token), not a permanent site secret.
-- Prefer a dedicated **kiosk** Auth user on the entrance phone + Android Screen pinning; do not leave a full admin session there.
+- Prefer a dedicated **kiosk** Auth user on the entrance phone + Android Screen pinning; do not leave a master session there.
 - No location / geolocation in MVP.
 
 ---
@@ -359,18 +374,18 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/login` | anyone | Email/password; no signup UI; supports `?next=` return |
 | `/app` | employee | Today crew + slot, clock in/out, recent events; `?token=` pre-fill |
 | `/app/schedule` | employee | Own crew week (Mon–Sun, CT) |
-| `/admin` | admin | Admin home |
-| `/admin/employees` | admin | Create employee/admin accounts; staff directory |
-| `/admin/live` | admin | Today (CT) live status by crew/slot |
-| `/admin/history` | admin | Attendance history filters |
-| `/admin/export` | admin | Period CSV export (hours + in/out) |
-| `/admin/qr` | admin **or kiosk** | Fullscreen rotating QR kiosk + manual mint; kiosk users land here only |
-| `/admin/schedule` | admin | 4-crew week grid; copy week; save & publish |
-| `/admin/crews` | admin | Assign / move employees between crews (effective today CT) |
+| `/admin` | master **or admin** | Desk home (Korean menus) |
+| `/admin/employees` | master **or admin** | Master: create employee/admin; both: staff directory (권한 조회) |
+| `/admin/live` | master **or admin** | Today (CT) live status by crew/slot |
+| `/admin/history` | master **or admin** | Attendance history filters |
+| `/admin/export` | master **or admin** | Period CSV export (hours + in/out) |
+| `/admin/qr` | master, admin, **or kiosk** | Mint: master/kiosk only; admin view-only; kiosk lands here only |
+| `/admin/schedule` | master **or admin** | Week grid; save/copy = master only |
+| `/admin/crews` | master **or admin** | Membership moves = master only |
 
 ### Auth session persistence
 
-The browser Supabase client uses `persistSession: true` + `localStorage` + `autoRefreshToken: true`. Employees stay signed in across browser closes and phone restarts until they tap **Sign out** (or the refresh token is revoked / expires).
+The browser Supabase client uses `persistSession: true` + `localStorage` + `autoRefreshToken: true`. Employees stay signed in across browser closes and phone restarts until they tap **로그아웃** (or the refresh token is revoked / expires).
 
 `/` and protected routes (including QR deep links like `/app?token=…`) wait for session restore before redirecting to `/login`.
 
@@ -378,11 +393,12 @@ The browser Supabase client uses `persistSession: true` + `localStorage` + `auto
 
 | Role | Behavior |
 |------|----------|
-| `admin` | 20-minute client idle window; AppShell shows remaining time + **Extend** (resets window and calls `refreshSession`) |
+| `master` | 20-minute client idle window; AppShell shows remaining time + **연장** |
+| `admin` | Same 20-minute idle window as master |
 | `employee` | No idle timeout — persisted session for QR-first daily clock-in/out |
 | `kiosk` | No timeout, no countdown, no force sign-out (entrance phone stays signed in) |
 
-The admin idle timer is an **app idle timer**, separate from Supabase JWT expiry. If admin JWTs expire sooner than 20 minutes in your project, raise **Authentication → Sessions / JWT expiry** in the Supabase Dashboard (or rely on Extend’s `refreshSession`).
+The idle timer is an **app idle timer**, separate from Supabase JWT expiry. If JWTs expire sooner than 20 minutes in your project, raise **Authentication → Sessions / JWT expiry** in the Supabase Dashboard (or rely on 연장’s `refreshSession`).
 
 ---
 
@@ -390,24 +406,24 @@ The admin idle timer is an **app idle timer**, separate from Supabase JWT expiry
 
 | Table | Purpose |
 |-------|---------|
-| `profiles` | 1:1 with `auth.users`; `role` = `employee` \| `admin` \| `kiosk` |
+| `profiles` | 1:1 with `auth.users`; `role` = `employee` \| `admin` \| `master` \| `kiosk` |
 | `crews` | Four crews (A–D) |
 | `crew_memberships` | Employee ↔ crew with validity dates |
 | `sites` | Factory/office sites (`radius_m` reserved for later soft geo) |
-| `qr_tokens` | Hashed short-TTL tokens (direct RLS admin-only; mint via RPC) |
+| `qr_tokens` | Hashed short-TTL tokens (direct RLS master-only; mint via RPC) |
 | `shift_assignments` | Crew × CT `work_date` × `day` \| `night` \| `off` |
 | `attendance_events` | Clock in/out events |
 
-**QR RPCs** (Phase 2 + kiosk role update)
+**QR RPCs** (Phase 2 + kiosk + master)
 
 | Function | Who | Behavior |
 |----------|-----|----------|
-| `mint_qr_token(site_id, ttl_seconds)` | admin **or kiosk** | Expire prior valid tokens for site; insert new hash; return raw once |
-| `clock_with_qr(raw_token, event_type)` | active employee/admin (not kiosk) | Hash-compare valid token; insert `attendance_events` (`method=qr`) |
+| `mint_qr_token(site_id, ttl_seconds)` | **master** or kiosk | Expire prior valid tokens for site; insert new hash; return raw once |
+| `clock_with_qr(raw_token, event_type)` | active employee/admin/master (not kiosk) | Hash-compare valid token; insert `attendance_events` (`method=qr`) |
 
 Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
-RLS: employees see own attendance and read own crew schedule; admins manage all; **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
+RLS: employees see own attendance and read own crew schedule; **admin + master** read desk data; **writes** (schedule, memberships, profiles, QR table, attendance admin ops) require **master**; **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
 
 ---
 
@@ -421,7 +437,7 @@ src/lib/schedule.ts  crews + shift_assignments helpers
 src/lib/attendance.ts live status, history, CSV export helpers
 src/lib/employees.ts  admin create-account invoke + staff directory RPC
 src/lib/time.ts      America/Chicago calendar + display helpers
-src/lib/sessionTimeout.ts  20-minute idle constants (admin only; not employee/kiosk)
+src/lib/sessionTimeout.ts  20-minute idle constants (master + admin; not employee/kiosk)
 src/pages/AdminEmployeesPage.tsx  provision employee/admin + directory
 src/pages/AdminLivePage.tsx       today live status
 src/pages/AdminHistoryPage.tsx    filtered event history

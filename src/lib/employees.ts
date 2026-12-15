@@ -3,12 +3,14 @@ import { listActiveCrews } from './schedule'
 import type { UserRole } from '../types/database'
 
 export type ProvisionableRole = Extract<UserRole, 'employee' | 'admin'>
+/** Directory may include master (promoted via SQL); UI create is employee|admin only. */
+export type DirectoryRole = Extract<UserRole, 'employee' | 'admin' | 'master'>
 
 export interface StaffDirectoryRow {
   id: string
   full_name: string
   email: string
-  role: ProvisionableRole
+  role: DirectoryRole
   is_active: boolean
   crew_id: string | null
   crew_name: string | null

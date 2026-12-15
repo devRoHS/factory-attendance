@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
+import { useAuth } from '../contexts/AuthContext'
+import { canWriteAdmin, roleLabelKo } from '../lib/roles'
 import {
   listActiveCrews,
   listShiftAssignmentsInRange,
@@ -32,6 +34,8 @@ const SLOT_OPTIONS: { value: '' | ShiftSlot; label: string }[] = [
 ]
 
 export function AdminSchedulePage() {
+  const { profile } = useAuth()
+  const canWrite = canWriteAdmin(profile?.role)
   const [crews, setCrews] = useState<Crew[]>([])
   const [crewsReady, setCrewsReady] = useState(false)
   const [weekStart, setWeekStart] = useState(() => startOfWeekMonday(chicagoTodayYmd()))
@@ -124,7 +128,7 @@ export function AdminSchedulePage() {
   }
 
   async function onCopyPrevWeek() {
-    if (crews.length === 0) return
+    if (!canWrite || crews.length === 0) return
     const prevMonday = addDaysYmd(weekStart, -7)
     const prevSunday = addDaysYmd(prevMonday, 6)
     setError(null)
@@ -153,7 +157,7 @@ export function AdminSchedulePage() {
   }
 
   async function onSave() {
-    if (crews.length === 0) return
+    if (!canWrite || crews.length === 0) return
     setSaving(true)
     setError(null)
     setStatus(null)
@@ -177,17 +181,23 @@ export function AdminSchedulePage() {
   }
 
   return (
-    <AppShell title="Schedule" roleLabel="Admin">
+    <AppShell title="스케줄" roleLabel={roleLabelKo(profile?.role)}>
       <p className="back-link">
-        <Link to="/admin">← Admin home</Link>
+        <Link to="/admin">← 관리자 홈</Link>
       </p>
 
       <section className="panel">
-        <h2>Crew week editor</h2>
+        <h2>조별 주간 편집</h2>
         <p className="muted">
-          Paint each crew × date as Day ({SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}), Night (
-          {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end} +1 day), or Off. Calendar:{' '}
-          <strong>{APP_TIMEZONE}</strong>. No auto rotation — save publishes what you set.
+          각 조 × 날짜를 Day ({SHIFT_HOURS.day.start}–{SHIFT_HOURS.day.end}), Night (
+          {SHIFT_HOURS.night.start}–{SHIFT_HOURS.night.end} +1일), 또는 Off로 지정합니다. 달력:{' '}
+          <strong>{APP_TIMEZONE}</strong>. 자동 순환 없음 — 저장 시 게시됩니다.
+          {!canWrite && (
+            <>
+              {' '}
+              <strong>조회 전용</strong> (마스터만 저장 가능).
+            </>
+          )}
         </p>
 
         <div className="schedule-toolbar">
@@ -198,7 +208,7 @@ export function AdminSchedulePage() {
               disabled={loading || saving}
               onClick={() => changeWeek(addDaysYmd(weekStart, -7))}
             >
-              ← Prev week
+              ← 이전 주
             </button>
             <button
               type="button"
@@ -206,7 +216,7 @@ export function AdminSchedulePage() {
               disabled={loading || saving}
               onClick={() => changeWeek(startOfWeekMonday(chicagoTodayYmd()))}
             >
-              This week
+              이번 주
             </button>
             <button
               type="button"
@@ -214,31 +224,33 @@ export function AdminSchedulePage() {
               disabled={loading || saving}
               onClick={() => changeWeek(addDaysYmd(weekStart, 7))}
             >
-              Next week →
+              다음 주 →
             </button>
           </div>
           <p className="schedule-week-label">
             <strong>{formatWeekRange(weekStart)}</strong>
-            {dirty ? <span className="pill pill-warn">Unsaved</span> : null}
+            {dirty ? <span className="pill pill-warn">미저장</span> : null}
           </p>
-          <div className="btn-row">
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={loading || saving || crews.length === 0}
-              onClick={() => void onCopyPrevWeek()}
-            >
-              Copy previous week
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={loading || saving || !dirty || crews.length === 0}
-              onClick={() => void onSave()}
-            >
-              {saving ? 'Saving…' : 'Save & publish'}
-            </button>
-          </div>
+          {canWrite && (
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={loading || saving || crews.length === 0}
+                onClick={() => void onCopyPrevWeek()}
+              >
+                이전 주 복사
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={loading || saving || !dirty || crews.length === 0}
+                onClick={() => void onSave()}
+              >
+                {saving ? '저장 중…' : '저장 · 게시'}
+              </button>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -263,7 +275,7 @@ export function AdminSchedulePage() {
             <table className="schedule-grid">
               <thead>
                 <tr>
-                  <th scope="col">Crew</th>
+                  <th scope="col">조</th>
                   {dates.map((d) => (
                     <th key={d} scope="col" className={d === today ? 'is-today' : undefined}>
                       <span className="schedule-day-name">{formatYmdShort(d)}</span>
@@ -289,7 +301,7 @@ export function AdminSchedulePage() {
                               const v = e.target.value as '' | ShiftSlot
                               setCell(crew.id, d, v === '' ? null : v)
                             }}
-                            disabled={saving}
+                            disabled={saving || !canWrite}
                           >
                             {SLOT_OPTIONS.map((opt) => (
                               <option key={opt.value || 'empty'} value={opt.value}>

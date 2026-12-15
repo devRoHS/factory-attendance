@@ -45,19 +45,19 @@ export function AppShell({ title, roleLabel, children }: AppShellProps) {
                 className={warnLow ? 'session-remaining session-remaining-warn' : 'session-remaining'}
                 aria-live="polite"
               >
-                Session {formatSessionRemaining(remainingMs)}
+                세션 {formatSessionRemaining(remainingMs)}
               </span>
               <button
                 type="button"
                 className="btn-ghost"
                 onClick={() => void extendSession()}
               >
-                Extend
+                연장
               </button>
             </>
           )}
           <button type="button" className="btn-ghost" onClick={() => void signOut()}>
-            Sign out
+            로그아웃
           </button>
         </div>
       </header>

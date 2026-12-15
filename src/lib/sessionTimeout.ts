@@ -1,6 +1,6 @@
 import type { UserRole } from '../types/database'
 
-/** Client-side idle session length for admin only (not employee or kiosk). */
+/** Client-side idle session length for master/admin (not employee or kiosk). */
 export const SESSION_IDLE_MS = 20 * 60 * 1000
 
 /**
@@ -9,7 +9,7 @@ export const SESSION_IDLE_MS = 20 * 60 * 1000
  * kiosk stays always-on on the entrance phone.
  */
 export function sessionTimeoutApplies(role: UserRole | null | undefined): boolean {
-  return role === 'admin'
+  return role === 'master' || role === 'admin'
 }
 
 /** Format remaining idle time as m:ss (ceil to whole seconds). */

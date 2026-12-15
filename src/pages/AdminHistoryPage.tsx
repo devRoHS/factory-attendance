@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
+import { useAuth } from '../contexts/AuthContext'
 import {
   listActiveEmployees,
   listAdminHistory,
@@ -8,10 +9,12 @@ import {
 } from '../lib/attendance'
 import { listActiveCrews } from '../lib/schedule'
 import { listActiveSites } from '../lib/clock'
+import { roleLabelKo } from '../lib/roles'
 import { addDaysYmd, chicagoTodayYmd, formatChicagoDateTime } from '../lib/time'
 import { APP_TIMEZONE, type Crew, type Site } from '../types/database'
 
 export function AdminHistoryPage() {
+  const { profile } = useAuth()
   const today = chicagoTodayYmd()
   const [fromYmd, setFromYmd] = useState(() => addDaysYmd(today, -6))
   const [toYmd, setToYmd] = useState(today)
@@ -93,17 +96,17 @@ export function AdminHistoryPage() {
   }
 
   return (
-    <AppShell title="History" roleLabel="Admin">
+    <AppShell title="이력" roleLabel={roleLabelKo(profile?.role)}>
       <p className="back-link">
-        <Link to="/admin">← Admin home</Link>
+        <Link to="/admin">← 관리자 홈</Link>
       </p>
 
       <section className="panel">
-        <h2>Attendance history</h2>
+        <h2>출결 이력</h2>
         <p className="muted">
-          Filter by employee, crew, site, and CT calendar date range. Times shown in{' '}
-          <strong>{APP_TIMEZONE}</strong>. Export CSV from{' '}
-          <Link to="/admin/export">Excel export</Link>.
+          직원·조·현장·CT 날짜 범위로 필터합니다. 시각은{' '}
+          <strong>{APP_TIMEZONE}</strong>. CSV는{' '}
+          <Link to="/admin/export">엑셀 내보내기</Link>에서.
         </p>
 
         <form className="filter-grid" onSubmit={(e) => void onSearch(e)}>

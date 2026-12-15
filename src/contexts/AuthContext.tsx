@@ -23,7 +23,7 @@ interface AuthContextValue {
   configured: boolean
   /**
    * Epoch ms when the client idle window ends.
-   * Null when unsigned-in or role is not admin (employee/kiosk have no idle timeout).
+   * Null when unsigned-in or role is not master/admin (employee/kiosk have no idle timeout).
    */
   sessionIdleDeadline: number | null
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
@@ -107,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Start / clear the client idle window when the signed-in subject changes.
-  // Only admin is timed out; employee + kiosk keep their persisted sessions.
+  // Master + admin are timed out; employee + kiosk keep their persisted sessions.
   const idleSubjectKey =
     session?.user?.id && sessionTimeoutApplies(profile?.role)
       ? `${session.user.id}:${profile!.role}`
@@ -146,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [profile?.role])
 
-  // Force sign-out when the idle deadline passes (admin only).
+  // Force sign-out when the idle deadline passes (master/admin).
   useEffect(() => {
     if (sessionIdleDeadline == null) return
 

@@ -8,7 +8,7 @@ import {
   renderQrDataUrl,
   rotationLeadMs,
 } from '../lib/qr'
-import { isKioskRole } from '../lib/roles'
+import { canWriteAdmin, isKioskRole, roleLabelKo } from '../lib/roles'
 import { formatChicagoDateTime, formatChicagoTime } from '../lib/time'
 import {
   DEFAULT_QR_TTL_SECONDS,
@@ -28,6 +28,8 @@ type WakeLockSentinelLike = {
 export function QrKioskPage() {
   const { profile } = useAuth()
   const kioskOnly = isKioskRole(profile?.role)
+  /** Master or kiosk may mint; admin desk is view-only on this page. */
+  const canMint = canWriteAdmin(profile?.role) || kioskOnly
 
   const [sites, setSites] = useState<Site[]>([])
   const [sitesError, setSitesError] = useState<string | null>(null)
@@ -219,8 +221,12 @@ export function QrKioskPage() {
   }
 
   async function startKiosk() {
+    if (!canMint) {
+      setMintError('QR 발급은 마스터 또는 키오스크만 가능합니다.')
+      return
+    }
     if (!siteId) {
-      setMintError('Select a site.')
+      setMintError('현장을 선택하세요.')
       return
     }
     setKioskActive(true)
@@ -238,6 +244,10 @@ export function QrKioskPage() {
 
   async function onManualMint(e: FormEvent) {
     e.preventDefault()
+    if (!canMint) {
+      setMintError('QR 발급은 마스터 또는 키오스크만 가능합니다.')
+      return
+    }
     await rotateToken('manual')
   }
 
@@ -337,35 +347,46 @@ export function QrKioskPage() {
 
   return (
     <AppShell
-      title="QR kiosk"
-      roleLabel={kioskOnly ? 'Kiosk' : 'Admin · kiosk'}
+      title="QR 키오스크"
+      roleLabel={
+        kioskOnly
+          ? roleLabelKo('kiosk')
+          : `${roleLabelKo(profile?.role)} · 키오스크`
+      }
     >
       <section className="panel panel-kiosk">
-        <h2>Entrance phone kiosk</h2>
+        <h2>입구 폰 키오스크</h2>
         <p>
-          Fullscreen rotating QR for the spare phone at the door. The QR encodes
-          a deep link (<code>/app?token=…</code>) so employee camera apps can
-          open the clock screen. Employees can still paste the raw token.
+          입구 예비 폰용 전체화면 회전 QR입니다. QR은 출퇴근 딥링크(
+          <code>/app?token=…</code>)를 담아 직원 카메라 앱이 출근 화면을 열 수
+          있게 합니다. 토큰을 붙여 넣을 수도 있습니다.
         </p>
         {kioskOnly ? (
           <p className="muted">
-            This account can only run the kiosk. It cannot open admin live,
-            history, export, or schedule pages.
+            이 계정은 키오스크만 실행할 수 있습니다. 실시간·이력·내보내기·스케줄
+            관리 화면은 열 수 없습니다.
           </p>
         ) : (
           <p className="muted">
-            Return to <Link to="/admin">admin home</Link>. Prefer a dedicated{' '}
-            <code>kiosk</code> Auth user on the entrance phone (see README).
+            <Link to="/admin">관리자 홈</Link>으로 돌아가기. 입구 폰에는 전용{' '}
+            <code>kiosk</code> Auth 사용자를 권장합니다 (README).
+            {!canMint && (
+              <>
+                {' '}
+                <strong>조회 전용</strong> — QR 발급은 마스터/키오스크만
+                가능합니다.
+              </>
+            )}
           </p>
         )}
       </section>
 
       <section className="panel panel-spaced">
-        <h2>Start display</h2>
+        <h2>화면 시작</h2>
         <p className="muted">
-          Enters kiosk mode, mints a short-TTL token, and remints before expiry.
-          Leave this {kioskOnly ? 'kiosk' : 'admin'} session signed in on the
-          entrance phone (use Screen pinning / 화면 고정 — see README).
+          키오스크 모드로 들어가 짧은 TTL 토큰을 발급하고 만료 전에 재발급합니다.
+          입구 폰에 이 {kioskOnly ? '키오스크' : '관리'} 세션을 유지하세요
+          (화면 고정 / Screen pinning — README).
         </p>
 
         {sitesError && (
@@ -382,14 +403,14 @@ export function QrKioskPage() {
           }}
         >
           <label>
-            Site
+            현장
             <select
               value={siteId}
               onChange={(e) => setSiteId(e.target.value)}
-              disabled={minting || sites.length === 0}
+              disabled={minting || sites.length === 0 || !canMint}
               required
             >
-              {sites.length === 0 && <option value="">No active sites</option>}
+              {sites.length === 0 && <option value="">활성 현장 없음</option>}
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -399,7 +420,7 @@ export function QrKioskPage() {
           </label>
 
           <label>
-            TTL (seconds)
+            TTL (초)
             <input
               type="number"
               min={30}
@@ -409,26 +430,34 @@ export function QrKioskPage() {
               onChange={(e) =>
                 setTtlSeconds(Number(e.target.value) || DEFAULT_QR_TTL_SECONDS)
               }
-              disabled={minting}
+              disabled={minting || !canMint}
             />
           </label>
 
-          <button type="submit" className="btn-primary" disabled={minting || !siteId}>
-            Start kiosk display
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={minting || !siteId || !canMint}
+          >
+            키오스크 화면 시작
           </button>
         </form>
       </section>
 
       <section className="panel panel-spaced">
-        <h2>Mint / rotate (testing)</h2>
+        <h2>발급 / 회전 (테스트)</h2>
         <p className="muted">
-          Manual mint without entering fullscreen. Same Phase 2{' '}
-          <code>mint_qr_token</code> RPC — raw secret shown once.
+          전체화면 없이 수동 발급. Phase 2 <code>mint_qr_token</code> RPC와
+          동일 — 원문 비밀은 한 번만 표시됩니다.
         </p>
 
         <form className="stack" onSubmit={(e) => void onManualMint(e)}>
-          <button type="submit" className="btn-secondary" disabled={minting || !siteId}>
-            {minting ? 'Minting…' : 'Mint / rotate token'}
+          <button
+            type="submit"
+            className="btn-secondary"
+            disabled={minting || !siteId || !canMint}
+          >
+            {minting ? '발급 중…' : '토큰 발급 / 회전'}
           </button>
         </form>
 

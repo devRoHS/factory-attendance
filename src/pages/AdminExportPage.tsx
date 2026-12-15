@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
+import { useAuth } from '../contexts/AuthContext'
 import {
   buildExportFromFilters,
   downloadTextFile,
@@ -10,10 +11,12 @@ import {
 } from '../lib/attendance'
 import { listActiveCrews } from '../lib/schedule'
 import { listActiveSites } from '../lib/clock'
+import { roleLabelKo } from '../lib/roles'
 import { addDaysYmd, chicagoTodayYmd, formatChicagoDateTime } from '../lib/time'
 import { APP_TIMEZONE, type Crew, type Site } from '../types/database'
 
 export function AdminExportPage() {
+  const { profile } = useAuth()
   const today = chicagoTodayYmd()
   const [fromYmd, setFromYmd] = useState(() => addDaysYmd(today, -6))
   const [toYmd, setToYmd] = useState(today)
@@ -96,17 +99,17 @@ export function AdminExportPage() {
   }
 
   return (
-    <AppShell title="Export" roleLabel="Admin">
+    <AppShell title="내보내기" roleLabel={roleLabelKo(profile?.role)}>
       <p className="back-link">
-        <Link to="/admin">← Admin home</Link>
+        <Link to="/admin">← 관리자 홈</Link>
       </p>
 
       <section className="panel">
-        <h2>Excel / CSV export</h2>
+        <h2>엑셀 / CSV 내보내기</h2>
         <p className="muted">
-          Period + per-employee in/out pairs and hours summary. Downloads as UTF-8 CSV (Excel-friendly).
-          Timezone <strong>{APP_TIMEZONE}</strong>. Open punches (in without out) are listed with blank
-          hours.
+          기간별 직원 출퇴근 쌍·시간 요약. UTF-8 CSV(엑셀 호환)로 다운로드합니다.
+          시간대 <strong>{APP_TIMEZONE}</strong>. 퇴근 없는 출근은 시간 칸이 비어
+          있습니다.
         </p>
 
         <form className="filter-grid" onSubmit={(e) => void onPreview(e)}>
