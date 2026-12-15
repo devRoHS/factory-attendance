@@ -77,7 +77,7 @@ export function LoginPage() {
         <p className="brand">Factory Attendance</p>
         <h1>로그인</h1>
         <p className="muted">
-          계정은 마스터가 발급합니다. 자가 가입은 없습니다. 받은 이메일로
+          계정은 Master가 발급합니다. 자가 가입은 없습니다. 받은 이메일로
           로그인하세요.
         </p>
 

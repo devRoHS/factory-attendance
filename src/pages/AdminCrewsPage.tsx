@@ -107,7 +107,7 @@ export function AdminCrewsPage() {
           {!canWrite && (
             <>
               {' '}
-              <strong>조회 전용</strong> (마스터만 배정·이동 가능).
+              <strong>조회 전용</strong> (Master만 배정·이동 가능).
             </>
           )}
         </p>

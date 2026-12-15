@@ -16,7 +16,7 @@ import { APP_TIMEZONE } from '../types/database'
 function directoryRoleLabel(role: string): string {
   switch (role) {
     case 'master':
-      return '마스터'
+      return 'Master'
     case 'admin':
       return '관리자'
     case 'employee':
@@ -107,7 +107,7 @@ export function AdminEmployeesPage() {
             입력한 <strong>이메일</strong>로 Supabase Auth 로그인을 만듭니다.
             역할은 <strong>직원</strong> 또는 <strong>관리자</strong> (키오스크는
             Dashboard 전용). 이메일·임시 비밀번호를 오프라인으로 전달하세요.
-            마스터 계정은 UI에서 만들지 않습니다 — SQL로 승격하세요.
+            Master 계정은 UI에서 만들지 않습니다 — SQL로 승격하세요.
           </p>
 
           <form onSubmit={onSubmit} className="stack employee-create-form">
@@ -264,7 +264,7 @@ export function AdminEmployeesPage() {
         <section className="panel">
           <h2>계정 · 권한 조회</h2>
           <p className="muted">
-            조회 전용입니다. 계정 생성·역할 변경은 마스터만 할 수 있습니다.
+            조회 전용입니다. 계정 생성·역할 변경은 Master만 할 수 있습니다.
           </p>
           {error && (
             <p className="banner banner-error" role="alert">
@@ -296,7 +296,7 @@ export function AdminEmployeesPage() {
           </div>
         </div>
         <p className="muted">
-          직원·관리자·마스터 (키오스크 제외). 조 이동은{' '}
+          직원·관리자·Master (키오스크 제외). 조 이동은{' '}
           <Link to="/admin/crews">조 배정</Link>에서.
         </p>
 
@@ -304,7 +304,7 @@ export function AdminEmployeesPage() {
         {!loading && rows.length === 0 && (
           <p className="banner banner-warn">
             직원 프로필이 없습니다. Edge Function 배포·디렉터리 SQL 적용 후
-            마스터가 계정을 만드세요.
+            Master가 계정을 만드세요.
           </p>
         )}
         {!loading && rows.length > 0 && (

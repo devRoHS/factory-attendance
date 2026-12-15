@@ -35,11 +35,11 @@ export function canAccessQrKiosk(role: UserRole | null | undefined): boolean {
   return role === 'master' || role === 'admin' || role === 'kiosk'
 }
 
-/** Korean label for role pill in the shell. */
+/** Role pill in the shell. Master stays English; other roles use Korean. */
 export function roleLabelKo(role: UserRole | null | undefined): string {
   switch (role) {
     case 'master':
-      return '마스터'
+      return 'Master'
     case 'admin':
       return '관리자'
     case 'kiosk':

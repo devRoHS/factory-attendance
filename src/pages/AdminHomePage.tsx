@@ -18,7 +18,7 @@ export function AdminHomePage() {
           {!canWrite && (
             <>
               {' '}
-              <strong>조회 전용</strong> — 변경은 마스터만 가능합니다.
+              <strong>조회 전용</strong> — 변경은 Master만 가능합니다.
             </>
           )}
         </p>
@@ -38,7 +38,7 @@ export function AdminHomePage() {
           <li>내보내기 — 기간별 출퇴근·시간 요약 CSV</li>
           <li>스케줄 편집 — 4조 × 주간 day/night/off{!canWrite ? ' · 조회만' : ''}</li>
           <li>조 배정 — 인원 이동{!canWrite ? ' · 조회만' : ''}</li>
-          <li>입구 폰용 전체화면 회전 QR{!canWrite ? ' · 발급은 마스터/키오스크' : ''}</li>
+          <li>입구 폰용 전체화면 회전 QR{!canWrite ? ' · 발급은 Master/키오스크' : ''}</li>
         </ul>
         <p className="muted">
           직원 계정은 <Link to="/admin/employees">계정</Link>에서 발급합니다

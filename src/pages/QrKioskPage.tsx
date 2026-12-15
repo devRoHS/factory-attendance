@@ -222,7 +222,7 @@ export function QrKioskPage() {
 
   async function startKiosk() {
     if (!canMint) {
-      setMintError('QR 발급은 마스터 또는 키오스크만 가능합니다.')
+      setMintError('QR 발급은 Master 또는 키오스크만 가능합니다.')
       return
     }
     if (!siteId) {
@@ -245,7 +245,7 @@ export function QrKioskPage() {
   async function onManualMint(e: FormEvent) {
     e.preventDefault()
     if (!canMint) {
-      setMintError('QR 발급은 마스터 또는 키오스크만 가능합니다.')
+      setMintError('QR 발급은 Master 또는 키오스크만 가능합니다.')
       return
     }
     await rotateToken('manual')
@@ -373,7 +373,7 @@ export function QrKioskPage() {
             {!canMint && (
               <>
                 {' '}
-                <strong>조회 전용</strong> — QR 발급은 마스터/키오스크만
+                <strong>조회 전용</strong> — QR 발급은 Master/키오스크만
                 가능합니다.
               </>
             )}

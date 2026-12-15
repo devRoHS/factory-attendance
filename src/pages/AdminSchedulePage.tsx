@@ -195,7 +195,7 @@ export function AdminSchedulePage() {
           {!canWrite && (
             <>
               {' '}
-              <strong>조회 전용</strong> (마스터만 저장 가능).
+              <strong>조회 전용</strong> (Master만 저장 가능).
             </>
           )}
         </p>
