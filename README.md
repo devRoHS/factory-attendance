@@ -282,7 +282,7 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 2. Pick a CT calendar month. For each scheduled crew **주간/야간** shift that day, capacity is **4 people**.
 3. **실출근** = roster members with a clock-in in the shift window who are not 조퇴 (closed pair under 10 hours). **결원** = max(0, 4 − 실출근).
 4. Enter optional **1인일 단가** (contract rate; stored in this browser). **공제 산정** = 결원 인일 × 단가 when set.
-5. **Excel 다운로드** exports summary + vacancy shifts. **월 마감 · 확정** is a local browser flag only (no server lock / no migration).
+5. **Excel 다운로드** — branded `.xlsx` titled **HKTP2 CS 월간정산** (MOVEX logo, blue headers, borders, zebra rows; filename `HKTP2 CS 월간정산_YYYY-MM.xlsx`). Sheets: **월간정산 요약** + **결원 발생 교대**. **월 마감 · 확정** is a local browser flag only (no server lock / no migration).
 
 Employees never see these admin routes (ProtectedRoute + RLS).
 
