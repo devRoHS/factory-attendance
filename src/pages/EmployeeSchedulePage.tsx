@@ -44,15 +44,15 @@ export function EmployeeSchedulePage() {
   }, [weekStart])
 
   return (
-    <AppShell title="My schedule" roleLabel="Employee">
+    <AppShell title="내 일정" roleLabel="직원">
       <p className="back-link">
-        <Link to="/app">← My day</Link>
+        <Link to="/app">← 오늘</Link>
       </p>
 
       <section className="panel">
-        <h2>This week</h2>
+        <h2>이번 주</h2>
         <p className="muted">
-          Your crew&apos;s published slots for the selected week ({APP_TIMEZONE}).
+          선택한 주의 조 스케줄 ({APP_TIMEZONE}).
         </p>
 
         <div className="schedule-toolbar">
@@ -67,7 +67,7 @@ export function EmployeeSchedulePage() {
                 setWeekStart(addDaysYmd(weekStart, -7))
               }}
             >
-              ← Prev week
+              ← 이전 주
             </button>
             <button
               type="button"
@@ -79,7 +79,7 @@ export function EmployeeSchedulePage() {
                 setWeekStart(startOfWeekMonday(chicagoTodayYmd()))
               }}
             >
-              This week
+              이번 주
             </button>
             <button
               type="button"
@@ -91,7 +91,7 @@ export function EmployeeSchedulePage() {
                 setWeekStart(addDaysYmd(weekStart, 7))
               }}
             >
-              Next week →
+              다음 주 →
             </button>
           </div>
           <p className="schedule-week-label">
@@ -104,19 +104,18 @@ export function EmployeeSchedulePage() {
             {error}
           </p>
         )}
-        {loading && <p className="muted">Loading…</p>}
+        {loading && <p className="muted">불러오는 중…</p>}
 
         {!loading && !crew && (
           <p className="banner banner-warn">
-            You are not on an active crew yet. Ask an admin to attach your account in{' '}
-            <code>crew_memberships</code> (see README / seed comments).
+            아직 활성 조에 없습니다. 관리자에게 조 배정을 요청하세요.
           </p>
         )}
 
         {!loading && crew && (
           <>
             <p>
-              Crew: <strong>{crew.name}</strong>
+              조: <strong>{crew.name}</strong>
             </p>
             <ul className="week-list">
               {dates.map((d) => {

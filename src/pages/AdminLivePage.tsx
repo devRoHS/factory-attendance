@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
+import { useAuth } from '../contexts/AuthContext'
 import {
   liveStatusLabel,
   loadLiveStatus,
   type LiveCrewGroup,
   type LiveClockStatus,
 } from '../lib/attendance'
+import { roleLabelKo } from '../lib/roles'
 import { slotHoursLabel, slotLabel } from '../lib/schedule'
 import { chicagoTodayYmd, formatChicagoDateTime } from '../lib/time'
 import { APP_TIMEZONE } from '../types/database'
@@ -25,6 +27,7 @@ function statusClass(status: LiveClockStatus): string {
 }
 
 export function AdminLivePage() {
+  const { profile } = useAuth()
   const [workDate] = useState(() => chicagoTodayYmd())
   const [groups, setGroups] = useState<LiveCrewGroup[]>([])
   const [loading, setLoading] = useState(true)
@@ -77,22 +80,22 @@ export function AdminLivePage() {
   )
 
   return (
-    <AppShell title="Live status" roleLabel="Admin">
+    <AppShell title="실시간 현황" roleLabel={roleLabelKo(profile?.role)}>
       <p className="back-link">
-        <Link to="/admin">← Admin home</Link>
+        <Link to="/admin">← 관리자 홈</Link>
       </p>
 
       <section className="panel">
-        <h2>Today by crew</h2>
+        <h2>오늘 · 조별</h2>
         <p className="muted">
-          Calendar day <strong>{workDate}</strong> ({APP_TIMEZONE}). Status uses today&apos;s
-          schedule slot window (Day 06–18 / Night 18–06) and attendance events. Admin-only via RLS.
+          달력일 <strong>{workDate}</strong> ({APP_TIMEZONE}). 오늘 스케줄 슬롯
+          (Day 06–18 / Night 18–06)과 출결 이벤트로 상태를 표시합니다.
         </p>
 
         <div className="schedule-toolbar">
           <div className="btn-row">
             <button type="button" className="btn-secondary" disabled={loading} onClick={() => void onRefresh()}>
-              {loading ? 'Refreshing…' : 'Refresh'}
+              {loading ? '새로고침 중…' : '새로고침'}
             </button>
           </div>
           <p className="muted" style={{ margin: 0 }}>

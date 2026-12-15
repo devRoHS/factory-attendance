@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
+import { useAuth } from '../contexts/AuthContext'
 import {
   assignEmployeeToCrew,
   loadCrewMembershipBoard,
@@ -8,10 +9,13 @@ import {
   type ActiveMembership,
   type CrewMembershipBoard,
 } from '../lib/crews'
+import { canWriteAdmin, roleLabelKo } from '../lib/roles'
 import { chicagoTodayYmd } from '../lib/time'
 import { APP_TIMEZONE, type Crew } from '../types/database'
 
 export function AdminCrewsPage() {
+  const { profile } = useAuth()
+  const canWrite = canWriteAdmin(profile?.role)
   const [asOf] = useState(() => chicagoTodayYmd())
   const [board, setBoard] = useState<CrewMembershipBoard | null>(null)
   const [loading, setLoading] = useState(true)
@@ -50,7 +54,7 @@ export function AdminCrewsPage() {
   }, [asOf])
 
   async function onMove(employeeId: string, fullName: string, crewId: string) {
-    if (!crewId) return
+    if (!canWrite || !crewId) return
     setBusyId(employeeId)
     setError(null)
     setStatus(null)
@@ -61,13 +65,14 @@ export function AdminCrewsPage() {
       return
     }
     const crewName = board?.crews.find((c) => c.id === crewId)?.name ?? 'crew'
-    setStatus(`Moved ${fullName} → ${crewName} (effective ${asOf}).`)
+    setStatus(`${fullName} → ${crewName} 이동 (${asOf} 기준).`)
     await reload()
   }
 
   async function onUnassign(employeeId: string, fullName: string) {
+    if (!canWrite) return
     const ok = window.confirm(
-      `Remove ${fullName} from their crew effective today (${asOf})? They will show as unassigned until reassigned.`,
+      `${fullName}을(를) 오늘(${asOf}) 기준으로 조에서 해제할까요? 재배정 전까지 미배정으로 표시됩니다.`,
     )
     if (!ok) return
     setBusyId(employeeId)
@@ -79,7 +84,7 @@ export function AdminCrewsPage() {
       setError(unassignError)
       return
     }
-    setStatus(`Unassigned ${fullName} (effective ${asOf}).`)
+    setStatus(`${fullName} 조 해제 (${asOf} 기준).`)
     await reload()
   }
 
@@ -88,17 +93,23 @@ export function AdminCrewsPage() {
   const memberCount = crews.reduce((n, c) => n + (board?.byCrew[c.id]?.length ?? 0), 0)
 
   return (
-    <AppShell title="Crews" roleLabel="Admin">
+    <AppShell title="조 배정" roleLabel={roleLabelKo(profile?.role)}>
       <p className="back-link">
-        <Link to="/admin">← Admin home</Link>
+        <Link to="/admin">← 관리자 홈</Link>
       </p>
 
       <section className="panel">
-        <h2>Crew membership</h2>
+        <h2>조 멤버십</h2>
         <p className="muted">
-          Move people between crews. Changes are effective <strong>{asOf}</strong> (
-          {APP_TIMEZONE}): prior membership ends yesterday CT; new row starts today. This is
-          separate from the schedule editor (crew × date day/night/off).
+          인원을 조 간에 이동합니다. 변경 기준일 <strong>{asOf}</strong> (
+          {APP_TIMEZONE}): 이전 멤버십은 어제 CT에 종료, 새 행은 오늘부터. 스케줄
+          편집(조 × 날짜 day/night/off)과는 별개입니다.
+          {!canWrite && (
+            <>
+              {' '}
+              <strong>조회 전용</strong> (Master만 배정·이동 가능).
+            </>
+          )}
         </p>
 
         <div className="schedule-toolbar">
@@ -109,12 +120,12 @@ export function AdminCrewsPage() {
               disabled={loading || busyId !== null}
               onClick={() => void reload()}
             >
-              {loading ? 'Loading…' : 'Refresh'}
+              {loading ? '불러오는 중…' : '새로고침'}
             </button>
           </div>
           <p className="muted" style={{ margin: 0 }}>
             {!loading && board
-              ? `${memberCount} assigned · ${unassigned.length} unassigned · ${crews.length} crews`
+              ? `배정 ${memberCount} · 미배정 ${unassigned.length} · 조 ${crews.length}`
               : null}
           </p>
         </div>
@@ -129,10 +140,11 @@ export function AdminCrewsPage() {
             {status}
           </p>
         )}
-        {loading && <p className="muted">Loading memberships…</p>}
+        {loading && <p className="muted">멤버십 불러오는 중…</p>}
         {!loading && crews.length === 0 && (
           <p className="banner banner-warn">
-            No active crews. Run <code>supabase/seed.sql</code> (Crew A–D) in the SQL Editor.
+            활성 조가 없습니다. SQL Editor에서 <code>supabase/seed.sql</code> (Crew A–D)를
+            실행하세요.
           </p>
         )}
 
@@ -144,6 +156,7 @@ export function AdminCrewsPage() {
               members={board?.byCrew[crew.id] ?? []}
               crews={crews}
               busyId={busyId}
+              canWrite={canWrite}
               onMove={onMove}
               onUnassign={onUnassign}
             />
@@ -152,36 +165,40 @@ export function AdminCrewsPage() {
         {!loading && (
           <div className="live-crew-block">
             <div className="live-crew-head">
-              <h3>Unassigned</h3>
+              <h3>미배정</h3>
               <span className="pill">{unassigned.length}</span>
             </div>
             {unassigned.length === 0 ? (
-              <p className="muted">All active employees are on a crew.</p>
+              <p className="muted">모든 활성 직원이 조에 배정되어 있습니다.</p>
             ) : (
               <ul className="crew-member-list">
                 {unassigned.map((emp) => (
                   <li key={emp.id} className="crew-member-row">
                     <span className="crew-member-name">{emp.full_name}</span>
-                    <label className="crew-member-action">
-                      <span className="visually-hidden">Assign {emp.full_name} to crew</span>
-                      <select
-                        className="slot-select"
-                        value=""
-                        disabled={busyId === emp.id}
-                        onChange={(e) => {
-                          const crewId = e.target.value
-                          if (!crewId) return
-                          void onMove(emp.id, emp.full_name, crewId)
-                        }}
-                      >
-                        <option value="">Assign to…</option>
-                        {crews.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    {canWrite ? (
+                      <label className="crew-member-action">
+                        <span className="visually-hidden">
+                          {emp.full_name} 조 배정
+                        </span>
+                        <select
+                          className="slot-select"
+                          value=""
+                          disabled={busyId === emp.id}
+                          onChange={(e) => {
+                            const crewId = e.target.value
+                            if (!crewId) return
+                            void onMove(emp.id, emp.full_name, crewId)
+                          }}
+                        >
+                          <option value="">배정…</option>
+                          {crews.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -198,6 +215,7 @@ function CrewBlock({
   members,
   crews,
   busyId,
+  canWrite,
   onMove,
   onUnassign,
 }: {
@@ -205,6 +223,7 @@ function CrewBlock({
   members: ActiveMembership[]
   crews: Crew[]
   busyId: string | null
+  canWrite: boolean
   onMove: (employeeId: string, fullName: string, crewId: string) => void
   onUnassign: (employeeId: string, fullName: string) => void
 }) {
@@ -217,42 +236,44 @@ function CrewBlock({
         <span className="pill">{members.length}</span>
       </div>
       {members.length === 0 ? (
-        <p className="muted">No members.</p>
+        <p className="muted">멤버 없음.</p>
       ) : (
         <ul className="crew-member-list">
           {members.map((m) => (
             <li key={m.id} className="crew-member-row">
               <span className="crew-member-name">{m.full_name}</span>
-              <div className="crew-member-actions">
-                <label className="crew-member-action">
-                  <span className="visually-hidden">Move {m.full_name}</span>
-                  <select
-                    className="slot-select"
-                    value=""
+              {canWrite ? (
+                <div className="crew-member-actions">
+                  <label className="crew-member-action">
+                    <span className="visually-hidden">{m.full_name} 이동</span>
+                    <select
+                      className="slot-select"
+                      value=""
+                      disabled={busyId === m.employee_id}
+                      onChange={(e) => {
+                        const crewId = e.target.value
+                        if (!crewId) return
+                        void onMove(m.employee_id, m.full_name, crewId)
+                      }}
+                    >
+                      <option value="">이동…</option>
+                      {otherCrews.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-compact"
                     disabled={busyId === m.employee_id}
-                    onChange={(e) => {
-                      const crewId = e.target.value
-                      if (!crewId) return
-                      void onMove(m.employee_id, m.full_name, crewId)
-                    }}
+                    onClick={() => void onUnassign(m.employee_id, m.full_name)}
                   >
-                    <option value="">Move to…</option>
-                    {otherCrews.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="btn-secondary btn-compact"
-                  disabled={busyId === m.employee_id}
-                  onClick={() => void onUnassign(m.employee_id, m.full_name)}
-                >
-                  Unassign
-                </button>
-              </div>
+                    해제
+                  </button>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

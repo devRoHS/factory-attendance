@@ -1,4 +1,4 @@
-export type UserRole = 'employee' | 'admin' | 'kiosk'
+export type UserRole = 'employee' | 'admin' | 'master' | 'kiosk'
 export type ShiftSlot = 'day' | 'night' | 'off'
 export type AttendanceEventType = 'in' | 'out'
 export type AttendanceMethod = 'qr' | 'manual'

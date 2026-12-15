@@ -28,7 +28,7 @@ function safeNextPath(raw: string | null, role: UserRole): string {
     return decoded
   }
 
-  // admin
+  // master | admin desk
   if (decoded.startsWith('/app')) return '/admin'
   return decoded
 }
@@ -75,10 +75,10 @@ export function LoginPage() {
     <main className="page page-login">
       <div className="login-panel">
         <p className="brand">Factory Attendance</p>
-        <h1>Sign in</h1>
+        <h1>로그인</h1>
         <p className="muted">
-          Accounts are created by an admin. There is no self-signup. Sign in
-          with the email your admin gave you.
+          계정은 Master가 발급합니다. 자가 가입은 없습니다. 받은 이메일로
+          로그인하세요.
         </p>
 
         {!configured && (
@@ -93,7 +93,7 @@ export function LoginPage() {
 
         <form onSubmit={onSubmit} className="stack">
           <label>
-            Email
+            이메일
             <input
               type="email"
               autoComplete="username"
@@ -105,7 +105,7 @@ export function LoginPage() {
             />
           </label>
           <label>
-            Password
+            비밀번호
             <input
               type="password"
               autoComplete="current-password"
@@ -121,7 +121,7 @@ export function LoginPage() {
             </p>
           )}
           <button type="submit" disabled={!configured || submitting}>
-            {submitting ? 'Signing in…' : 'Sign in'}
+            {submitting ? '로그인 중…' : '로그인'}
           </button>
         </form>
       </div>

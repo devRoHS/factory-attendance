@@ -13,6 +13,7 @@ import { AdminExportPage } from './pages/AdminExportPage'
 import { AdminCrewsPage } from './pages/AdminCrewsPage'
 import { AdminEmployeesPage } from './pages/AdminEmployeesPage'
 import { QrKioskPage } from './pages/QrKioskPage'
+import { ADMIN_DESK_ROLES, QR_KIOSK_ROLES } from './lib/roles'
 
 export default function App() {
   return (
@@ -39,7 +40,7 @@ export default function App() {
           <Route
             path="/admin"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminHomePage />
               </ProtectedRoute>
             }
@@ -47,7 +48,7 @@ export default function App() {
           <Route
             path="/admin/qr"
             element={
-              <ProtectedRoute role={['admin', 'kiosk']}>
+              <ProtectedRoute role={QR_KIOSK_ROLES}>
                 <QrKioskPage />
               </ProtectedRoute>
             }
@@ -55,7 +56,7 @@ export default function App() {
           <Route
             path="/admin/schedule"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminSchedulePage />
               </ProtectedRoute>
             }
@@ -63,7 +64,7 @@ export default function App() {
           <Route
             path="/admin/live"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminLivePage />
               </ProtectedRoute>
             }
@@ -71,7 +72,7 @@ export default function App() {
           <Route
             path="/admin/history"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminHistoryPage />
               </ProtectedRoute>
             }
@@ -79,7 +80,7 @@ export default function App() {
           <Route
             path="/admin/export"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminExportPage />
               </ProtectedRoute>
             }
@@ -87,7 +88,7 @@ export default function App() {
           <Route
             path="/admin/crews"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminCrewsPage />
               </ProtectedRoute>
             }
@@ -95,7 +96,7 @@ export default function App() {
           <Route
             path="/admin/employees"
             element={
-              <ProtectedRoute role="admin">
+              <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminEmployeesPage />
               </ProtectedRoute>
             }

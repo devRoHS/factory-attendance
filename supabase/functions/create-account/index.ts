@@ -1,10 +1,12 @@
 /**
- * Admin-only account provisioning (employee | admin).
+ * Master-only account provisioning (employee | admin).
  *
- * Browser calls this with the admin JWT (supabase.functions.invoke).
+ * Browser calls this with the master JWT (supabase.functions.invoke).
  * Service role stays on the Edge Function — never shipped to Vite.
  *
- * Admin types the full Auth email/login themselves (no domain inventing).
+ * Master types the full Auth email/login themselves (no domain inventing).
+ * Does not create `master` or `kiosk` from the UI (promote master via SQL;
+ * kiosk stays Dashboard-only).
  *
  * Secrets (Supabase Dashboard → Edge Functions → Secrets, or CLI):
  *   SUPABASE_URL
@@ -13,8 +15,6 @@
  *
  * Deploy:
  *   supabase functions deploy create-account --project-ref <YOUR_REF>
- *
- * Does not create `kiosk` accounts (entrance phone stays Dashboard-only).
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 
@@ -115,15 +115,15 @@ Deno.serve(async (req) => {
 
     if (profileError) {
       console.error('[create-account] caller profile', profileError.message)
-      return jsonResponse({ error: 'Failed to verify admin' }, 500)
+      return jsonResponse({ error: 'Failed to verify master' }, 500)
     }
 
     if (
       !callerProfile ||
-      callerProfile.role !== 'admin' ||
+      callerProfile.role !== 'master' ||
       callerProfile.is_active !== true
     ) {
-      return jsonResponse({ error: 'Admin only' }, 403)
+      return jsonResponse({ error: 'Master only' }, 403)
     }
 
     let body: CreateBody
