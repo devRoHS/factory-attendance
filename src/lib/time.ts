@@ -121,6 +121,27 @@ export function addDaysYmd(ymd: string, days: number): string {
   return `${yy}-${mm}-${dd}`
 }
 
+/** Signed whole-day difference: toYmd − fromYmd (calendar dates, not wall clock). */
+export function daysBetweenYmd(fromYmd: string, toYmd: string): number {
+  const a = parseYmd(fromYmd)
+  const b = parseYmd(toYmd)
+  const ms =
+    Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)
+  return Math.round(ms / 86_400_000)
+}
+
+/** Inclusive list of YYYY-MM-DD dates from fromYmd through toYmd. */
+export function datesInInclusiveRange(fromYmd: string, toYmd: string): string[] {
+  if (fromYmd > toYmd) return []
+  const out: string[] = []
+  let cur = fromYmd
+  while (cur <= toYmd) {
+    out.push(cur)
+    cur = addDaysYmd(cur, 1)
+  }
+  return out
+}
+
 /** Monday of the week containing `ymd` (Mon–Sun week). */
 export function startOfWeekMonday(ymd: string): string {
   const { y, m, d } = parseYmd(ymd)
