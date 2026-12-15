@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
+import { BrandMark } from '../components/BrandMark'
 import { useAuth } from '../contexts/AuthContext'
 import { homePathForRole } from '../lib/roles'
 import type { UserRole } from '../types/database'
@@ -75,6 +76,7 @@ export function LoginPage() {
   return (
     <main className="page page-login">
       <div className="login-panel">
+        <BrandMark variant="wordmark" className="login-wordmark" />
         <p className="brand">한국타이어 TP2 CS 근무이력관리</p>
         <h1>로그인</h1>
         <p className="muted">지급받은 계정으로 로그인하세요.</p>
