@@ -3,6 +3,7 @@ import { listActiveCrews, listShiftAssignmentsInRange, slotLabel } from './sched
 import {
   addDaysYmd,
   chicagoDayBoundsIso,
+  chicagoHourFromIso,
   chicagoLocalToIso,
   chicagoTodayYmd,
   chicagoYmdFromIso,
@@ -206,6 +207,86 @@ function liveDayWindowIso(workDate: string): {
   }
 }
 
+/**
+ * Fetch window for desk punch edit matching around a target recorded_at.
+ * Wider than a single calendar day when the target is a night-shift spill
+ * (before 07:00 CT) or an evening night clock-in (from 17:00 CT).
+ */
+export function deskPunchFetchWindowIso(recordedAtIso: string): {
+  startIso: string
+  endExclusiveIso: string
+} {
+  const ymd = chicagoYmdFromIso(recordedAtIso)
+  const hour = chicagoHourFromIso(recordedAtIso)
+
+  // Early morning: night shift of the previous work date (17:00 prev → 07:00).
+  if (hour < 7) {
+    return {
+      startIso: chicagoLocalToIso(addDaysYmd(ymd, -1), 17, 0, 0),
+      endExclusiveIso: chicagoLocalToIso(ymd, 7, 0, 0),
+    }
+  }
+
+  // Evening night clock-in: include next morning so an existing night out
+  // can be re-edited — still filtered by isSameDeskShiftWindow before mutate.
+  if (hour >= 17) {
+    return {
+      startIso: chicagoLocalToIso(ymd, 17, 0, 0),
+      endExclusiveIso: chicagoLocalToIso(addDaysYmd(ymd, 1), 7, 0, 0),
+    }
+  }
+
+  // Daytime desk edit: strict CT calendar day (no next-morning spill).
+  return chicagoDayBoundsIso(ymd)
+}
+
+/**
+ * Whether a candidate event belongs to the same desk-edit shift/day bucket as
+ * the target recorded_at. Prevents yesterday afternoon edits from updating or
+ * deleting today's early open punch that liveDayWindowIso would otherwise
+ * include (spill until 07:00 next day).
+ *
+ * - Same CT calendar day always matches.
+ * - Night shift may cross midnight: previous evening (≥17:00) ↔ early morning
+ *   (<07:00). Clock-in edits before 17:00 never cross into the next calendar day.
+ */
+export function isSameDeskShiftWindow(
+  candidateIso: string,
+  targetIso: string,
+  eventType: AttendanceEventType,
+): boolean {
+  const targetYmd = chicagoYmdFromIso(targetIso)
+  const candidateYmd = chicagoYmdFromIso(candidateIso)
+  if (candidateYmd === targetYmd) return true
+
+  const targetHour = chicagoHourFromIso(targetIso)
+  const candidateHour = chicagoHourFromIso(candidateIso)
+
+  // Target is early-morning night spill → may match previous evening punch
+  // (open night `in` when correcting an early `out` / re-clock-in).
+  if (
+    targetHour < 7 &&
+    candidateYmd === addDaysYmd(targetYmd, -1) &&
+    candidateHour >= 17
+  ) {
+    return true
+  }
+
+  // Evening night `out` may match next-morning spill (<07:00). Clock-in must
+  // not — otherwise today's early day-shift open punch would be rewritten when
+  // adding yesterday's night/day `in`.
+  if (
+    eventType === 'out' &&
+    targetHour >= 17 &&
+    candidateYmd === addDaysYmd(targetYmd, 1) &&
+    candidateHour < 7
+  ) {
+    return true
+  }
+
+  return false
+}
+
 export function liveStatusLabel(status: LiveClockStatus): string {
   switch (status) {
     case 'clocked_in':
@@ -286,9 +367,11 @@ async function updateAttendanceEvent(
  * Admin/master desk punch: insert attendance_events like QR clock
  * (event_type in|out) with method=manual and editable recorded_at.
  *
- * If the employee already has an open clock-in and admin punches 출근 again,
- * UPDATEs that open row (and drops superseded duplicate `in` events) instead
- * of inserting a second clock-in. Same for re-punching 퇴근 while already out.
+ * If the employee already has an open clock-in *for the same shift/day window*
+ * as recorded_at and admin punches 출근 again, UPDATEs that open row (and drops
+ * superseded duplicate `in` events in that window only) instead of inserting a
+ * second clock-in. Same for re-punching 퇴근 while already out that day.
+ * Past-day edits never mutate another calendar day's live punches.
  */
 export async function recordDeskPunch(opts: {
   employeeId: string
@@ -300,19 +383,25 @@ export async function recordDeskPunch(opts: {
   const ua =
     typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 512) : null
   const note = opts.adminNote ?? null
-  const workDate = chicagoYmdFromIso(opts.recordedAtIso)
-  const { startIso, endIso } = liveDayWindowIso(workDate)
+  const { startIso, endExclusiveIso } = deskPunchFetchWindowIso(
+    opts.recordedAtIso,
+  )
 
-  const existingRes = await listEventsInIsoRange(startIso, endIso, {
+  const existingRes = await listEventsInIsoRange(startIso, endExclusiveIso, {
     employeeIds: [opts.employeeId],
   })
   if (existingRes.error) {
     return { data: null, error: existingRes.error, replaced: false }
   }
 
-  const { openIn, lastEvent, supersededInIds } = findOpenPunchState(
-    existingRes.data,
+  // Scope open-punch / supersede detection to the target shift/day only.
+  // liveDayWindowIso spills to 07:00 next day — that wrongly treated today's
+  // early open `in` as yesterday's punch to UPDATE/DELETE.
+  const scoped = existingRes.data.filter((ev) =>
+    isSameDeskShiftWindow(ev.recorded_at, opts.recordedAtIso, opts.eventType),
   )
+
+  const { openIn, lastEvent, supersededInIds } = findOpenPunchState(scoped)
 
   // Re-clock-in while already in → edit open punch time (preferred UX).
   if (opts.eventType === 'in' && openIn) {
