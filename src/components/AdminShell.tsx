@@ -12,8 +12,8 @@ const TABS: { to: string; label: string; masterOnly?: boolean }[] = [
   { to: '/admin/live', label: '실시간 현황' },
   { to: '/admin/schedule', label: '스케줄' },
   { to: '/admin/crews', label: '조원' },
-  // Master label stays English; other desk menus stay Korean.
-  { to: '/admin/employees', label: 'Accounts', masterOnly: true },
+  // Master-only; label matches other Korean desk menus.
+  { to: '/admin/employees', label: '계정', masterOnly: true },
   { to: '/admin/history', label: '이력' },
   { to: '/admin/export', label: '내보내기' },
   { to: '/admin/qr', label: 'QR' },
@@ -22,7 +22,7 @@ const TABS: { to: string; label: string; masterOnly?: boolean }[] = [
 /**
  * Admin desk chrome matching sample top-tab pattern.
  * 실시간 현황 is first; other desk areas are peer tabs.
- * Accounts is Master-only (admin must not see the tab).
+ * 계정 tab is Master-only (admin must not see the tab).
  */
 export function AdminShell({ children }: AdminShellProps) {
   const { profile } = useAuth()
