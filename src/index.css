@@ -16,10 +16,13 @@
   --error-ink: #8a1c12;
   --ok-bg: #e3f3ea;
   --ok-ink: #14532d;
-  --night-bg: #dce6f7;
-  --night-ink: #1d3a6b;
-  --day-bg: #fff3d6;
-  --day-ink: #6b4500;
+  /* 주간 = warm amber; 야간 = cool slate-blue (readable, not near-black) */
+  --day-bg: #ffe8a8;
+  --day-ink: #6a4500;
+  --night-bg: #c8d6e8;
+  --night-ink: #243447;
+  --off-bg: #e8ebef;
+  --off-ink: #5b6773;
   --radius: 14px;
   --font-sans: 'Noto Sans KR', system-ui, sans-serif;
   --font-display: 'Noto Sans KR', system-ui, sans-serif;
@@ -300,20 +303,20 @@ button[type='submit']:disabled {
 
 .slot-badge.slot-day,
 .slot-select.slot-day {
-  background: color-mix(in srgb, var(--accent) 16%, white);
-  color: var(--accent);
+  background: var(--day-bg);
+  color: var(--day-ink);
 }
 
 .slot-badge.slot-night,
 .slot-select.slot-night {
-  background: #1a2330;
-  color: #f4fffb;
+  background: var(--night-bg);
+  color: var(--night-ink);
 }
 
 .slot-badge.slot-off,
 .slot-select.slot-off {
-  background: var(--bg-accent);
-  color: var(--muted);
+  background: var(--off-bg);
+  color: var(--off-ink);
 }
 
 .slot-badge.slot-empty {
@@ -445,8 +448,58 @@ button[type='submit']:disabled {
 }
 
 .cal-day-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 0.35rem;
+  padding: 0.1rem 0.35rem;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
   font-weight: 700;
-  margin-bottom: 0.35rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cal-day-num:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.cal-day-num:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 14%, white);
+}
+
+.schedule-date-header {
+  vertical-align: bottom;
+}
+
+.schedule-date-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.15rem 0.2rem;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.schedule-date-btn:hover {
+  background: color-mix(in srgb, var(--accent) 12%, white);
+}
+
+.schedule-grid td.is-push-base,
+.schedule-grid th.is-push-base,
+.schedule-calendar td.is-push-base {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, white);
+  background: color-mix(in srgb, var(--accent) 7%, white);
 }
 
 .cal-outside-hint {
@@ -1373,8 +1426,8 @@ h3 {
 }
 
 .emp-slot-off {
-  background: var(--bg-accent);
-  color: var(--muted);
+  background: var(--off-bg);
+  color: var(--off-ink);
 }
 
 .emp-row {
