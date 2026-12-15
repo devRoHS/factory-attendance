@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { AdminShell } from '../components/AdminShell'
 import {
   buildExportFromFilters,
-  downloadTextFile,
   listActiveEmployees,
   type HoursPairRow,
   type HoursSummaryRow,
@@ -41,7 +40,7 @@ export function AdminExportPage() {
 
   const [pairs, setPairs] = useState<HoursPairRow[]>([])
   const [summary, setSummary] = useState<HoursSummaryRow[]>([])
-  const [csv, setCsv] = useState<string | null>(null)
+  const [previewReady, setPreviewReady] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -105,31 +104,21 @@ export function AdminExportPage() {
       setError(result.error)
       setPairs([])
       setSummary([])
-      setCsv(null)
+      setPreviewReady(false)
       return
     }
     setPairs(result.pairs)
     setSummary(result.summary)
-    setCsv(result.csv)
+    setPreviewReady(true)
     setStatus(
       result.pairs.length === 0
-        ? 'No punches in this range — CSV would be headers only.'
-        : `Ready: ${result.summary.length} employee(s), ${result.pairs.length} in/out row(s).`,
+        ? '선택한 기간에 출퇴근 기록이 없습니다.'
+        : `미리보기 준비됨: 직원 ${result.summary.length}명 · 출퇴근 ${result.pairs.length}건`,
     )
   }
 
-  function onDownloadCsv() {
-    if (!csv) {
-      setError('먼저 미리보기를 실행하세요.')
-      return
-    }
-    const filename = `attendance_${fromYmd}_${toYmd}.csv`
-    downloadTextFile(filename, csv)
-    setStatus(`${filename} 다운로드 완료 (UTF-8 CSV).`)
-  }
-
   async function onDownloadExcel() {
-    if (!csv) {
+    if (!previewReady) {
       setError('먼저 미리보기를 실행하세요.')
       return
     }
@@ -152,10 +141,29 @@ export function AdminExportPage() {
     }
   }
 
+  const hasPreviewTables = summary.length > 0 || pairs.length > 0
+
   return (
     <AdminShell>
       <section className="panel">
-        <h2>엑셀 / CSV 내보내기</h2>
+        <div className="export-toolbar">
+          <div className="export-toolbar-copy">
+            <h2>엑셀 내보내기</h2>
+            <p className="muted export-toolbar-hint">
+              기간·필터를 고른 뒤 미리보고 엑셀(.xlsx)로 받습니다.
+            </p>
+          </div>
+          <div className="export-toolbar-actions btn-row">
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={loading || !previewReady}
+              onClick={() => void onDownloadExcel()}
+            >
+              엑셀 다운로드
+            </button>
+          </div>
+        </div>
 
         <form className="filter-grid" onSubmit={(e) => void onPreview(e)}>
           <div className="filter-month-presets">
@@ -245,22 +253,6 @@ export function AdminExportPage() {
             <button type="submit" className="btn-secondary" disabled={loading}>
               {loading ? '작성 중…' : '미리보기'}
             </button>
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={loading || !csv}
-              onClick={() => void onDownloadExcel()}
-            >
-              엑셀 다운로드
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={loading || !csv}
-              onClick={onDownloadCsv}
-            >
-              CSV 다운로드
-            </button>
           </div>
         </form>
 
@@ -275,72 +267,88 @@ export function AdminExportPage() {
           </p>
         )}
 
-        {summary.length > 0 && (
-          <>
-            <h3>시간 요약</h3>
-            <div className="data-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">직원</th>
-                    <th scope="col">조</th>
-                    <th scope="col">완료 근무</th>
-                    <th scope="col">총 시간</th>
-                    <th scope="col">지각횟수</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.map((s) => (
-                    <tr key={s.employeeId}>
-                      <td>{s.employeeName}</td>
-                      <td>{s.crewName ?? <span className="muted">—</span>}</td>
-                      <td>{s.pairCount}</td>
-                      <td>{s.totalHours}</td>
-                      <td>{s.lateCount}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        {previewReady && (
+          <div className="export-preview">
+            <div className="export-preview-head">
+              <h3>미리보기</h3>
+              <p className="muted export-preview-meta">
+                {fromYmd} → {toYmd} (CT)
+                {hasPreviewTables
+                  ? ` · 직원 ${summary.length}명 · 출퇴근 ${pairs.length}건`
+                  : ' · 기록 없음'}
+              </p>
             </div>
-          </>
-        )}
 
-        {pairs.length > 0 && (
-          <>
-            <h3>출퇴근 상세</h3>
-            <div className="data-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">직원</th>
-                    <th scope="col">근무일</th>
-                    <th scope="col">출근 (CT)</th>
-                    <th scope="col">퇴근 (CT)</th>
-                    <th scope="col">시간</th>
-                    <th scope="col">지각</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pairs.map((p, idx) => (
-                    <tr key={`${p.employeeId}-${p.clockInIso}-${idx}`}>
-                      <td>{p.employeeName}</td>
-                      <td>{p.workDateCt}</td>
-                      <td>{formatChicagoDateTime(p.clockInIso)}</td>
-                      <td>
-                        {p.clockOutIso ? (
-                          formatChicagoDateTime(p.clockOutIso)
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                      <td>{p.hours == null ? <span className="muted">—</span> : p.hours}</td>
-                      <td>{p.late ? '예' : '아니오'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+            {summary.length > 0 && (
+              <div className="export-preview-block">
+                <h4>시간 요약</h4>
+                <div className="data-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">직원</th>
+                        <th scope="col">조</th>
+                        <th scope="col">완료 근무</th>
+                        <th scope="col">총 시간</th>
+                        <th scope="col">지각횟수</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.map((s) => (
+                        <tr key={s.employeeId}>
+                          <td>{s.employeeName}</td>
+                          <td>{s.crewName ?? <span className="muted">—</span>}</td>
+                          <td>{s.pairCount}</td>
+                          <td>{s.totalHours}</td>
+                          <td>{s.lateCount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {pairs.length > 0 && (
+              <div className="export-preview-block">
+                <h4>출퇴근 상세</h4>
+                <div className="data-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">직원</th>
+                        <th scope="col">근무일</th>
+                        <th scope="col">출근 (CT)</th>
+                        <th scope="col">퇴근 (CT)</th>
+                        <th scope="col">시간</th>
+                        <th scope="col">지각</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pairs.map((p, idx) => (
+                        <tr key={`${p.employeeId}-${p.clockInIso}-${idx}`}>
+                          <td>{p.employeeName}</td>
+                          <td>{p.workDateCt}</td>
+                          <td>{formatChicagoDateTime(p.clockInIso)}</td>
+                          <td>
+                            {p.clockOutIso ? (
+                              formatChicagoDateTime(p.clockOutIso)
+                            ) : (
+                              <span className="muted">—</span>
+                            )}
+                          </td>
+                          <td>
+                            {p.hours == null ? <span className="muted">—</span> : p.hours}
+                          </td>
+                          <td>{p.late ? '예' : '아니오'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </section>
     </AdminShell>

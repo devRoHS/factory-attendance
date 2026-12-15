@@ -131,7 +131,7 @@ async function addBrandBanner(
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' }
 
   const metaCell = sheet.getCell(3, 1)
-  metaCell.value = `Timezone: ${APP_TIMEZONE_LABEL}  ·  Period (CT): ${opts.fromYmd} → ${opts.toYmd}`
+  metaCell.value = `시간대: ${APP_TIMEZONE_LABEL}  ·  기간 (CT): ${opts.fromYmd} → ${opts.toYmd}`
   metaCell.font = {
     name: BODY_FONT,
     size: 10,
@@ -143,7 +143,7 @@ async function addBrandBanner(
 /**
  * Build a branded .xlsx workbook: logo, blue headers, borders, zebra rows.
  * Sheet 1 = hours summary (지각횟수); Sheet 2 = in/out detail.
- * ExcelJS is loaded on demand so the main app bundle stays lean.
+ * Column/sheet titles are Korean. ExcelJS loads on demand to keep the bundle lean.
  */
 export async function buildAttendanceXlsx(opts: {
   fromYmd: string
@@ -157,16 +157,16 @@ export async function buildAttendanceXlsx(opts: {
   workbook.created = new Date()
 
   // --- Hours summary ---
-  const summarySheet = workbook.addWorksheet('Hours summary', {
+  const summarySheet = workbook.addWorksheet('시간 요약', {
     views: [{ state: 'frozen', ySplit: 5 }],
   })
   await addBrandBanner(workbook, summarySheet, {
     fromYmd: opts.fromYmd,
     toYmd: opts.toYmd,
-    title: 'Attendance · Hours summary',
+    title: '근태 · 시간 요약',
   })
 
-  const summaryHeaders = ['Employee', 'Crew', 'Paired shifts', 'Total hours', 'Late count']
+  const summaryHeaders = ['직원', '조', '완료 근무', '총 시간', '지각횟수']
   const summaryHeaderRow = summarySheet.getRow(5)
   summaryHeaders.forEach((h, i) => {
     summaryHeaderRow.getCell(i + 1).value = h
@@ -203,27 +203,27 @@ export async function buildAttendanceXlsx(opts: {
   summarySheet.getColumn(5).width = 12
 
   // --- In/out detail ---
-  const detailSheet = workbook.addWorksheet('In-out detail', {
+  const detailSheet = workbook.addWorksheet('출퇴근 상세', {
     views: [{ state: 'frozen', ySplit: 5 }],
   })
   await addBrandBanner(workbook, detailSheet, {
     fromYmd: opts.fromYmd,
     toYmd: opts.toYmd,
-    title: 'Attendance · In/out detail',
+    title: '근태 · 출퇴근 상세',
   })
 
   const detailHeaders = [
-    'Employee',
-    'Crew',
-    'Work date (CT)',
-    'Clock in (CT)',
-    'Clock out (CT)',
-    'Hours',
-    'Site in',
-    'Site out',
-    'Method in',
-    'Method out',
-    'Open',
+    '직원',
+    '조',
+    '근무일',
+    '출근 (CT)',
+    '퇴근 (CT)',
+    '시간',
+    '출근 현장',
+    '퇴근 현장',
+    '출근 방식',
+    '퇴근 방식',
+    '미퇴근',
   ]
   const detailHeaderRow = detailSheet.getRow(5)
   detailHeaders.forEach((h, i) => {
@@ -245,7 +245,7 @@ export async function buildAttendanceXlsx(opts: {
       p.siteOut ?? '',
       p.methodIn,
       p.methodOut ?? '',
-      p.open ? 'yes' : 'no',
+      p.open ? '예' : '아니오',
     ]
     const aligns: Array<'left' | 'center' | 'right'> = [
       'left',

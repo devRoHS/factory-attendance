@@ -96,13 +96,11 @@ export function AdminCrewsPage() {
       <section className="panel">
         <h2>조 멤버십</h2>
         <p className="muted">
-          인원을 조 간에 이동합니다. 변경 기준일 <strong>{asOf}</strong> (
-          {APP_TIMEZONE}): 이전 멤버십은 어제 CT에 종료, 새 행은 오늘부터. 스케줄
-          편집(조 × 날짜 day/night/off)과는 별개입니다.
+          인원을 조 간에 이동합니다. 변경 기준일 {asOf} ({APP_TIMEZONE})
           {!canWrite && (
             <>
               {' '}
-              <strong>조회 전용</strong> (Master만 배정·이동 가능).
+              · <strong>조회 전용</strong> (Master만 배정·이동 가능).
             </>
           )}
         </p>
