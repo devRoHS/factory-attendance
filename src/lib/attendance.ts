@@ -130,6 +130,73 @@ export async function listActiveEmployees(): Promise<{
   }
 }
 
+/**
+ * Admin/master desk punch: insert attendance_events like QR clock
+ * (event_type in|out) with method=manual and editable recorded_at.
+ */
+export async function recordDeskPunch(opts: {
+  employeeId: string
+  siteId: string
+  eventType: AttendanceEventType
+  recordedAtIso: string
+  adminNote?: string | null
+}): Promise<{ data: AttendanceEvent | null; error: string | null }> {
+  const ua =
+    typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 512) : null
+
+  const { data, error } = await supabase
+    .from('attendance_events')
+    .insert({
+      employee_id: opts.employeeId,
+      site_id: opts.siteId,
+      event_type: opts.eventType,
+      recorded_at: opts.recordedAtIso,
+      method: 'manual' satisfies AttendanceMethod,
+      qr_token_id: null,
+      user_agent: ua,
+      admin_note: opts.adminNote ?? null,
+    })
+    .select(
+      'id, employee_id, site_id, event_type, recorded_at, method, qr_token_id, user_agent, admin_note, created_at, sites(name)',
+    )
+    .single()
+
+  if (error) return { data: null, error: error.message }
+
+  type EventRow = {
+    id: string
+    employee_id: string
+    site_id: string
+    event_type: AttendanceEventType
+    recorded_at: string
+    method: AttendanceMethod
+    qr_token_id: string | null
+    user_agent: string | null
+    admin_note: string | null
+    created_at: string
+    sites: { name: string } | { name: string }[] | null
+  }
+
+  const row = data as unknown as EventRow
+  const siteEmbed = embedOne(row.sites)
+  return {
+    data: {
+      id: row.id,
+      employee_id: row.employee_id,
+      site_id: row.site_id,
+      event_type: row.event_type,
+      recorded_at: row.recorded_at,
+      method: row.method,
+      qr_token_id: row.qr_token_id,
+      user_agent: row.user_agent,
+      admin_note: row.admin_note,
+      created_at: row.created_at,
+      site_name: siteEmbed?.name,
+    },
+    error: null,
+  }
+}
+
 export async function listMembershipsOnDate(onYmd: string): Promise<{
   data: {
     crew_id: string
