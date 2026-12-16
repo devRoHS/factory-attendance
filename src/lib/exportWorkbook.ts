@@ -141,7 +141,14 @@ export function autofitColumns(sheet: ExcelJS.Worksheet, min = 10, max = 28) {
 export async function addBrandBanner(
   workbook: ExcelJS.Workbook,
   sheet: ExcelJS.Worksheet,
-  opts: { fromYmd: string; toYmd: string; title: string; mergeCols?: number },
+  opts: {
+    fromYmd: string
+    toYmd: string
+    title: string
+    mergeCols?: number
+    /** Settlement workbooks omit timezone text; attendance exports keep it. */
+    includeTimezone?: boolean
+  },
 ) {
   const logo = await loadLogoBuffer()
   const imageId = workbook.addImage({
@@ -175,7 +182,10 @@ export async function addBrandBanner(
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' }
 
   const metaCell = sheet.getCell(3, 1)
-  metaCell.value = `시간대: ${EXCEL_APP_TIMEZONE_LABEL}  ·  기간 (CT): ${opts.fromYmd} → ${opts.toYmd}`
+  const includeTimezone = opts.includeTimezone !== false
+  metaCell.value = includeTimezone
+    ? `시간대: ${EXCEL_APP_TIMEZONE_LABEL}  ·  기간 (CT): ${opts.fromYmd} → ${opts.toYmd}`
+    : `기간: ${opts.fromYmd} → ${opts.toYmd}`
   metaCell.font = {
     name: BODY_FONT,
     size: 10,

@@ -5,6 +5,7 @@ import {
   slotLabel,
 } from './schedule'
 import {
+  listActiveEmployees,
   shiftWindowIso,
   type AdminAttendanceEvent,
 } from './attendance'
@@ -47,6 +48,10 @@ export interface SettlementShiftRow {
   earlyLeaveCount: number
   reason: string
   status: SettlementVacancyStatus
+  /** Names of roster members credited present on this vendor slot. */
+  presentNames: string[]
+  /** Display helper: joined names, or `-` when nobody was credited. */
+  dutyLabel: string
 }
 
 export interface SettlementCrewSummary {
@@ -61,6 +66,14 @@ export interface SettlementCrewSummary {
   vacancyPersonDays: number
 }
 
+export interface SettlementEmployeeDays {
+  employeeId: string
+  employeeName: string
+  crewName: string
+  /** Credited person-days: one per scheduled slot classified present. */
+  workDays: number
+}
+
 export interface MonthlySettlement {
   monthStartYmd: string
   monthEndYmd: string
@@ -72,6 +85,7 @@ export interface MonthlySettlement {
   shiftSlotCount: number
   vacancyShiftCount: number
   crewSummaries: SettlementCrewSummary[]
+  employeeDays: SettlementEmployeeDays[]
   vacancyShifts: SettlementShiftRow[]
 }
 
@@ -175,6 +189,14 @@ function vacancyStatus(
   if (closed) return '확정'
   if (earlyLeaveCount > 0) return '판정 필요'
   return '산정'
+}
+
+/** Join credited duty names; `-` when nobody was credited on the slot. */
+export function formatDutyNames(names: string[]): string {
+  const unique = [...new Set(names.map((n) => n.trim()).filter(Boolean))]
+  if (unique.length === 0) return '-'
+  unique.sort((a, b) => a.localeCompare(b, 'ko'))
+  return unique.join(', ')
 }
 
 export function loadSettlementUnitPrice(): number | null {
@@ -281,12 +303,14 @@ export async function buildMonthlySettlement(
   const { y: year, m: month } = parseYmd(monthStartYmd)
   const calendarDays = settlementCalendarDays(monthStartYmd)
 
-  const [crewsRes, asgRes] = await Promise.all([
+  const [crewsRes, asgRes, employeesRes] = await Promise.all([
     listActiveCrews(),
     listShiftAssignmentsInRange(monthStartYmd, monthEndYmd),
+    listActiveEmployees(),
   ])
   if (crewsRes.error) return { data: null, error: crewsRes.error }
   if (asgRes.error) return { data: null, error: asgRes.error }
+  if (employeesRes.error) return { data: null, error: employeesRes.error }
 
   const crews = crewsRes.data
   const crewById = new Map(crews.map((c) => [c.id, c]))
@@ -330,7 +354,38 @@ export async function buildMonthlySettlement(
     })
   }
 
-  const employeeIds = [...new Set(memberships.map((m) => m.employee_id))]
+  const employeeIds = [
+    ...new Set([
+      ...memberships.map((m) => m.employee_id),
+      ...employeesRes.data.map((e) => e.id),
+    ]),
+  ]
+  const employeeDayMap = new Map<
+    string,
+    SettlementEmployeeDays & { crewNames: Set<string> }
+  >()
+  for (const emp of employeesRes.data) {
+    employeeDayMap.set(emp.id, {
+      employeeId: emp.id,
+      employeeName: emp.full_name,
+      crewName: '—',
+      workDays: 0,
+      crewNames: new Set(),
+    })
+  }
+  for (const m of memberships) {
+    const existing = employeeDayMap.get(m.employee_id) ?? {
+      employeeId: m.employee_id,
+      employeeName: m.full_name,
+      crewName: '—',
+      workDays: 0,
+      crewNames: new Set<string>(),
+    }
+    const crewName = crewById.get(m.crew_id)?.name
+    if (crewName) existing.crewNames.add(crewName)
+    employeeDayMap.set(m.employee_id, existing)
+  }
+
   const { startIso } = chicagoDayBoundsIso(monthStartYmd)
   // Night shift on last day spills past midnight into next CT morning.
   const endExclusiveIso = chicagoLocalToIso(addDaysYmd(monthEndYmd, 1), 8, 0, 0)
@@ -376,12 +431,17 @@ export async function buildMonthlySettlement(
     let presentRaw = 0
     let earlyLeaveCount = 0
     let absentCount = 0
+    const presentNames: string[] = []
 
     for (const member of roster) {
       const pairs = pairsByEmployee.get(member.employee_id) ?? []
       const kind = classifyMemberForShift(pairs, window)
-      if (kind === 'present') presentRaw += 1
-      else if (kind === 'earlyLeave') earlyLeaveCount += 1
+      if (kind === 'present') {
+        presentRaw += 1
+        presentNames.push(member.full_name)
+        const emp = employeeDayMap.get(member.employee_id)
+        if (emp) emp.workDays += 1
+      } else if (kind === 'earlyLeave') earlyLeaveCount += 1
       else absentCount += 1
     }
 
@@ -407,6 +467,8 @@ export async function buildMonthlySettlement(
       earlyLeaveCount,
       reason: reasonText(reasonAbsent, earlyLeaveCount),
       status: vacancyStatus(earlyLeaveCount, closed),
+      presentNames,
+      dutyLabel: formatDutyNames(presentNames),
     }
     scheduledCrewRows.push(row)
     const key = dateSlotKey(asg.work_date, asg.slot)
@@ -440,6 +502,8 @@ export async function buildMonthlySettlement(
           earlyLeaveCount: 0,
           reason: '스케줄 없음',
           status: closed ? '확정' : '산정',
+          presentNames: [],
+          dutyLabel: formatDutyNames([]),
         })
         continue
       }
@@ -459,6 +523,7 @@ export async function buildMonthlySettlement(
         0,
       )
       const absentCount = Math.max(0, vacancy - earlyLeaveCount)
+      const presentNames = scheduled.flatMap((r) => r.presentNames)
       capacityRows.push({
         workDate,
         crewId: scheduled[0].crewId,
@@ -472,6 +537,8 @@ export async function buildMonthlySettlement(
         earlyLeaveCount,
         reason: reasonText(absentCount, earlyLeaveCount),
         status: vacancyStatus(earlyLeaveCount, closed),
+        presentNames,
+        dutyLabel: formatDutyNames(presentNames),
       })
     }
   }
@@ -529,6 +596,16 @@ export async function buildMonthlySettlement(
         a.sortOrder - b.sortOrder || a.crewName.localeCompare(b.crewName, 'ko'),
     )
 
+  const employeeDays: SettlementEmployeeDays[] = [...employeeDayMap.values()]
+    .map(({ crewNames, ...rest }) => ({
+      ...rest,
+      crewName:
+        crewNames.size > 0
+          ? [...crewNames].sort((a, b) => a.localeCompare(b, 'ko')).join(' · ')
+          : '—',
+    }))
+    .sort((a, b) => a.employeeName.localeCompare(b.employeeName, 'ko'))
+
   const expectedPersonDays = settlementMonthCapacityPersonDays(monthStartYmd)
   const presentPersonDays = capacityRows.reduce((s, r) => s + r.present, 0)
   const vacancyPersonDays = capacityRows.reduce((s, r) => s + r.vacancy, 0)
@@ -547,6 +624,7 @@ export async function buildMonthlySettlement(
       shiftSlotCount,
       vacancyShiftCount: vacancyShifts.length,
       crewSummaries,
+      employeeDays,
       vacancyShifts,
     },
     error: null,
@@ -595,6 +673,7 @@ export async function buildSettlementXlsx(opts: {
     fromYmd: s.monthStartYmd,
     toYmd: s.monthEndYmd,
     title: `${SETTLEMENT_XLSX_TITLE} · ${periodLabel}`,
+    includeTimezone: false,
   }
 
   // --- Summary sheet ---
@@ -676,7 +755,7 @@ export async function buildSettlementXlsx(opts: {
     '실출근',
     '결원',
     '사유',
-    '상태',
+    '출근자',
   ]
   const vacHeaderRow = vac.getRow(5)
   vacHeaders.forEach((h, i) => {
@@ -695,7 +774,7 @@ export async function buildSettlementXlsx(opts: {
       r.present,
       r.vacancy,
       r.reason,
-      r.status,
+      r.dutyLabel,
     ]
     const aligns: Array<'left' | 'center' | 'right'> = [
       'center',
@@ -705,7 +784,7 @@ export async function buildSettlementXlsx(opts: {
       'center',
       'center',
       'left',
-      'center',
+      'left',
     ]
     values.forEach((v, i) => {
       const cell = row.getCell(i + 1)
@@ -715,10 +794,41 @@ export async function buildSettlementXlsx(opts: {
     row.height = 18
   })
 
-  autofitColumns(vac, 8, 24)
+  autofitColumns(vac, 8, 36)
   vac.getColumn(1).width = 14
   vac.getColumn(7).width = 22
-  vac.getColumn(8).width = 12
+  vac.getColumn(8).width = 36
+
+  // --- Employee credited work days ---
+  const empSheet = workbook.addWorksheet('직원별 근무일수', {
+    views: [{ state: 'frozen', ySplit: 5 }],
+  })
+  await addBrandBanner(workbook, empSheet, { ...bannerOpts, mergeCols: 6 })
+
+  const empHeaders = ['직원', '조', '근무일수']
+  const empHeaderRow = empSheet.getRow(5)
+  empHeaders.forEach((h, i) => {
+    empHeaderRow.getCell(i + 1).value = h
+  })
+  styleHeaderRow(empHeaderRow, empHeaders.length)
+
+  s.employeeDays.forEach((e, idx) => {
+    const row = empSheet.getRow(6 + idx)
+    const zebra = idx % 2 === 1
+    const values: (string | number)[] = [e.employeeName, e.crewName, e.workDays]
+    const aligns: Array<'left' | 'center' | 'right'> = ['left', 'center', 'center']
+    values.forEach((v, i) => {
+      const cell = row.getCell(i + 1)
+      cell.value = v
+      styleDataCell(cell, { align: aligns[i]!, zebra })
+    })
+    row.height = 18
+  })
+
+  autofitColumns(empSheet, 10, 36)
+  empSheet.getColumn(1).width = 28
+  empSheet.getColumn(2).width = 18
+  empSheet.getColumn(3).width = 12
 
   const buffer = await workbook.xlsx.writeBuffer()
   return new Blob([buffer], {
