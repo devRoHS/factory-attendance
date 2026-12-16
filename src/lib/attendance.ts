@@ -29,7 +29,7 @@ export interface LiveMemberRow {
   employeeId: string
   fullName: string
   status: LiveClockStatus
-  /** True when the effective shift clock-in is past the late grace. */
+  /** True only while clocked in and that clock-in is past the late grace. Clock-out is never late. */
   late: boolean
   lastEventType: AttendanceEventType | null
   lastEventAt: string | null
@@ -115,6 +115,21 @@ export function isLateClockIn(
   const startMs = new Date(shiftStartIso(workDate, slot)).getTime()
   const lateAfterMs = startMs + LATE_GRACE_MINUTES * 60_000
   return new Date(clockInIso).getTime() > lateAfterMs
+}
+
+/**
+ * Live board 지각 applies only to an open clock-in.
+ * Clock-out punches never receive a late flag, even after shift end.
+ */
+export function liveStatusIsLate(opts: {
+  status: LiveClockStatus
+  clockInIso: string | null | undefined
+  slot: ShiftSlot | null | undefined
+  workDate: string
+}): boolean {
+  if (opts.status !== 'clocked_in') return false
+  if (!opts.clockInIso) return false
+  return isLateClockIn(opts.clockInIso, opts.slot, opts.workDate)
 }
 
 /**
@@ -298,6 +313,16 @@ export function liveStatusLabel(status: LiveClockStatus): string {
     case 'off':
       return '휴무'
   }
+}
+
+/** Status column text. 지각 is appended only for a late clock-in (근무중). */
+export function liveStatusDisplayLabel(
+  status: LiveClockStatus,
+  late: boolean,
+): string {
+  const base = liveStatusLabel(status)
+  if (status === 'clocked_in' && late) return `${base} · 지각`
+  return base
 }
 
 export async function listActiveEmployees(): Promise<{
@@ -591,13 +616,14 @@ export async function loadLiveStatus(
     const rows: LiveMemberRow[] = crewMembers.map((m) => {
       const all = eventsByEmployee.get(m.employee_id) ?? []
       const status = deriveLiveStatus(slot, all)
-      const { openIn, lastEvent, lastClosedIn } = findOpenPunchState(all)
-      // Late + 출근 column use the effective open (or last closed) clock-in so
-      // they stay aligned with export after consecutive-in corrections.
-      const lateSource = openIn ?? lastClosedIn
-      const late = lateSource
-        ? isLateClockIn(lateSource.recorded_at, slot, workDate)
-        : false
+      const { openIn, lastEvent } = findOpenPunchState(all)
+      // 지각 is a clock-in rule only. After 퇴근 the live row is never late.
+      const late = liveStatusIsLate({
+        status,
+        clockInIso: openIn?.recorded_at ?? null,
+        slot,
+        workDate,
+      })
       return {
         employeeId: m.employee_id,
         fullName: m.full_name,
