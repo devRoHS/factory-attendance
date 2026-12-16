@@ -113,6 +113,14 @@ export function EmployeeHomePage() {
       setActionError(t(locale, 'tokenRequired'))
       return
     }
+    if (eventType === 'in' && todaySlot === 'closed') {
+      setActionError(
+        locale === 'EN'
+          ? 'The factory is closed today. Clock-in is not available.'
+          : '공장이 휴무인 날에는 출근할 수 없습니다.',
+      )
+      return
+    }
     setSubmitting(eventType)
     const { data, error } = await clockWithQr(trimmed, eventType)
     setSubmitting(null)
@@ -187,7 +195,7 @@ export function EmployeeHomePage() {
             <button
               type="button"
               className="emp-cta"
-              disabled={submitting !== null}
+              disabled={submitting !== null || todaySlot === 'closed'}
               onClick={() => void onClock('in')}
             >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" aria-hidden="true">
@@ -242,7 +250,9 @@ export function EmployeeHomePage() {
                         ? 'emp-slot emp-slot-day'
                         : slot === 'night'
                           ? 'emp-slot emp-slot-night'
-                          : 'emp-slot emp-slot-off'
+                          : slot === 'closed'
+                            ? 'emp-slot emp-slot-closed'
+                            : 'emp-slot emp-slot-off'
                     }
                   >
                     {slotShortLabelI18n(locale, slot)}

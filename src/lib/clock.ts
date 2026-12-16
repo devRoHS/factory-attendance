@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
-import { chicagoDayBoundsIso, chicagoYmdFromIso, formatChicagoHm, hoursBetween } from './time'
+import { isFactoryClosedOnDate } from './schedule'
+import { chicagoDayBoundsIso, chicagoTodayYmd, chicagoYmdFromIso, formatChicagoHm, hoursBetween } from './time'
 import {
   DEFAULT_QR_TTL_SECONDS,
   type AttendanceEvent,
@@ -27,6 +28,7 @@ function rpcErrorMessage(error: { message: string; code?: string }): string {
   if (/not authorized/i.test(msg)) return 'Not authorized.'
   if (/site not found/i.test(msg)) return 'Site not found or inactive.'
   if (/ttl must be/i.test(msg)) return 'TTL must be between 30 and 3600 seconds.'
+  if (/factory closed/i.test(msg)) return '공장이 휴무인 날에는 출근할 수 없습니다.'
   return msg
 }
 
@@ -58,6 +60,13 @@ export async function clockWithQr(
   rawToken: string,
   eventType: AttendanceEventType,
 ): Promise<{ data: ClockResult | null; error: string | null }> {
+  if (eventType === 'in') {
+    const closed = await isFactoryClosedOnDate(chicagoTodayYmd())
+    if (closed.error) return { data: null, error: closed.error }
+    if (closed.closed) {
+      return { data: null, error: '공장이 휴무인 날에는 출근할 수 없습니다.' }
+    }
+  }
   const { data, error } = await supabase.rpc('clock_with_qr', {
     p_raw_token: rawToken.trim(),
     p_event_type: eventType,

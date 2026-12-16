@@ -344,6 +344,12 @@ button[type='submit']:disabled {
   color: var(--off-ink);
 }
 
+.slot-badge.slot-closed,
+.slot-select.slot-closed {
+  background: #f3d6d2;
+  color: #8a1c12;
+}
+
 .slot-badge.slot-empty {
   background: #fff;
   border: 1px dashed var(--line);
@@ -1518,6 +1524,11 @@ h3 {
 .emp-slot-off {
   background: var(--off-bg);
   color: var(--off-ink);
+}
+
+.emp-slot-closed {
+  background: #f3d6d2;
+  color: #8a1c12;
 }
 
 .emp-row {

@@ -68,9 +68,11 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251215000010_rename_site_hk_tp2.sql` ← site label **HK TP2** (was Main Factory)
    - `supabase/migrations/20251215000011_desk_punch_update_rls.sql` ← admin/master desk time corrections (update/delete)
    - `supabase/migrations/20251216000012_admin_schedule_crew_write.sql` ← admin may save schedule and crew memberships
+   - `supabase/migrations/20251216000013_factory_closed_slot.sql` ← **공장휴무** slot (`closed`)
+   - `supabase/migrations/20251216000014_factory_closed_clock_block.sql` ← block clock-in on factory-closed CT dates
 3. Then run `supabase/seed.sql` (creates HK TP2 site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251216000012_admin_schedule_crew_write.sql` for admin schedule/crew saves).
+If earlier phases were already applied, paste only the new files you have not run yet (run `20251216000013` then `20251216000014` for 공장휴무). Existing schedule write policy already lets Admin save the new slot; those files add the enum value and the clock-in block. No new RLS policy is required.
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -302,7 +304,7 @@ Employees never see these admin routes (ProtectedRoute + RLS).
    - Fill does **not** continue from the previous month — only the current view range, from 기준일 + 시작 조쌍.
 6. Optional — **선택한 날짜부터 뒤로 밀기**: pick start date + N days; shifts assignments later within the current view (draft until save).
 7. **이 주간 비우기** / **이 달 비우기** clears crew slots in the current view (confirm → draft → save).
-8. Tweak any crew × date cell manually (**주간** / **야간** / **휴무** / **—**).
+8. Tweak any crew × date cell manually (**주간** / **야간** / **휴일** / **공장휴무** / **—**). **휴일** means that crew does not work. **공장휴무** closes the whole factory that CT date: save paints every crew closed, nobody clocks in, and 월정산 drops that date from 월 정원 인일 and 결원 인일.
 9. Week view only: **이전 주 복사** paints the grid from last week’s slots.
 10. Click **저장 · 게시** (upserts set cells; clears cells set back to —).
 

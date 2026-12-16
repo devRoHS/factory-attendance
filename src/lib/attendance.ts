@@ -1,5 +1,10 @@
 import { supabase } from './supabase'
-import { listActiveCrews, listShiftAssignmentsInRange, slotLabel } from './schedule'
+import {
+  isFactoryClosedOnDate,
+  listActiveCrews,
+  listShiftAssignmentsInRange,
+  slotLabel,
+} from './schedule'
 import {
   addDaysYmd,
   chicagoDayBoundsIso,
@@ -82,7 +87,7 @@ export function shiftWindowIso(
   workDate: string,
   slot: ShiftSlot,
 ): { startIso: string; endIso: string } | null {
-  if (slot === 'off') return null
+  if (slot !== 'day' && slot !== 'night') return null
   if (slot === 'day') {
     return {
       startIso: chicagoLocalToIso(workDate, 5, 0, 0),
@@ -173,7 +178,7 @@ function deriveLiveStatus(
     const last = eventsAsc[eventsAsc.length - 1]
     return last.event_type === 'in' ? 'clocked_in' : 'clocked_out'
   }
-  if (slot === 'off') return 'off'
+  if (slot === 'off' || slot === 'closed') return 'off'
   return 'not_in'
 }
 
@@ -408,6 +413,19 @@ export async function recordDeskPunch(opts: {
   const ua =
     typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 512) : null
   const note = opts.adminNote ?? null
+  if (opts.eventType === 'in') {
+    const closed = await isFactoryClosedOnDate(chicagoYmdFromIso(opts.recordedAtIso))
+    if (closed.error) {
+      return { data: null, error: closed.error, replaced: false }
+    }
+    if (closed.closed) {
+      return {
+        data: null,
+        error: '공장이 휴무인 날에는 출근할 수 없습니다.',
+        replaced: false,
+      }
+    }
+  }
   const { startIso, endExclusiveIso } = deskPunchFetchWindowIso(
     opts.recordedAtIso,
   )
