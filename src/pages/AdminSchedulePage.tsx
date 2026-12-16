@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AdminShell } from '../components/AdminShell'
 import { useAuth } from '../contexts/AuthContext'
-import { canWriteAdmin } from '../lib/roles'
+import { canEditScheduleAndCrews } from '../lib/roles'
 import {
   applyRotationToGrid,
   generateRotationAssignments,
@@ -52,7 +52,7 @@ const SLOT_OPTIONS: { value: '' | ShiftSlot; label: string }[] = [
 
 export function AdminSchedulePage() {
   const { profile } = useAuth()
-  const canWrite = canWriteAdmin(profile?.role)
+  const canWrite = canEditScheduleAndCrews(profile?.role)
   const [crews, setCrews] = useState<Crew[]>([])
   const [crewsReady, setCrewsReady] = useState(false)
   const [viewMode, setViewMode] = useState<ViewMode>('week')
@@ -380,12 +380,6 @@ export function AdminSchedulePage() {
         <h2>조별 스케줄 편집</h2>
         <p className="muted">
           근무 스케줄을 편집할 수 있습니다. 저장 시 게시됩니다.
-          {!canWrite && (
-            <>
-              {' '}
-              <strong>조회 전용</strong> (Master만 저장 가능).
-            </>
-          )}
         </p>
 
         <div className="schedule-view-toggle" role="tablist" aria-label="보기 전환">

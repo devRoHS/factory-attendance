@@ -5,7 +5,7 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
-**Roles:** `master` (full write) · `admin` (desk view only) · `employee` · `kiosk`.  
+**Roles:** `master` (full write) · `admin` (desk + schedule/crew edits; accounts and QR mint stay Master) · `employee` · `kiosk`.  
 **Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master.  
 **Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** / **Sign out** clears the session.  
 **Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장** / **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
@@ -67,9 +67,10 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251215000009_desk_punch_rls.sql` ← admin/master desk punch inserts
    - `supabase/migrations/20251215000010_rename_site_hk_tp2.sql` ← site label **HK TP2** (was Main Factory)
    - `supabase/migrations/20251215000011_desk_punch_update_rls.sql` ← admin/master desk time corrections (update/delete)
+   - `supabase/migrations/20251216000012_admin_schedule_crew_write.sql` ← admin may save schedule and crew memberships
 3. Then run `supabase/seed.sql` (creates HK TP2 site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251215000011_desk_punch_update_rls.sql` for desk time edits).
+If earlier phases were already applied, paste only the new files you have not run yet (e.g. only `20251216000012_admin_schedule_crew_write.sql` for admin schedule/crew saves).
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -113,7 +114,7 @@ where id = '<paste-auth-user-uuid-from-dashboard>';
 ```
 
 4. Sign in at `/login`. You should land on `/admin` with full write UI.
-5. Optional: create a separate `admin` (view-only) account from **계정** for desk staff.
+5. Optional: create a separate `admin` account from **계정** for desk staff (schedule and crew edits allowed; 계정 and QR mint stay Master).
 
 ### 6. Create the entrance **kiosk** user (recommended)
 
@@ -232,9 +233,9 @@ values (
 
 ## Crew membership editor
 
-Requires Phase 1 schema/RLS (`crew_memberships_write_admin`) and seeded crews. No new migration.
+Requires schema/RLS (`crew_memberships_write_admin` after `20251216000012_admin_schedule_crew_write.sql`) and seeded crews.
 
-1. Sign in as **master** → **조 배정** (`/admin/crews`).
+1. Sign in as **master** or **admin** → **조원** (`/admin/crews`).
 2. Confirm each active crew lists today’s members (America/Chicago).
 3. **Unassigned** lists active employees with no membership covering today.
 4. Use **Move to…** / **Assign to…** to place someone on a crew effective today (prior open membership ends yesterday CT; new row `valid_from` = today).
@@ -293,7 +294,7 @@ Employees never see these admin routes (ProtectedRoute + RLS).
 ### Admin week / month edit + 3-day rotation
 
 1. Ensure Phase 1 schema/RLS + seed (Crew A–D) are applied. **No new migration** for rotation — same `shift_assignments` table.
-2. Sign in as **master** → **스케줄** (`/admin/schedule`) to save; admin may view only.
+2. Sign in as **master** or **admin** → **스케줄** (`/admin/schedule`) to edit and save.
 3. Toggle **주간** (Mon–Sun) or **월간** (full CT calendar month). Navigate with Prev / This / Next.
 4. Month view: toggle **조×날짜 표** (existing columns) or **달력(7일)** (Mon–Sun calendar weeks) to compare layouts.
 5. Optional — **3일 교대 패턴 적용**: pick **기준일** (day 1) and **시작 조쌍** (A·B first or C·D first), then **이 주간에 채우기** / **이 달에 채우기**.
@@ -418,8 +419,8 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/export` | master **or admin** | 이력관리 — paired hours + Excel (.xlsx) |
 | `/admin/settlement` | master **or admin** | 월정산 — 4-person shift headcount / vacancy |
 | `/admin/qr` | master, admin, **or kiosk** | Mint: master/kiosk only; admin view-only; kiosk lands here only |
-| `/admin/schedule` | master **or admin** | Week/month (+ calendar layout) + clear / push / AB·CD fill; save = master only |
-| `/admin/crews` | master **or admin** | Membership moves = master only |
+| `/admin/schedule` | master **or admin** | Week/month (+ calendar layout) + clear / push / AB·CD fill; save = master or admin |
+| `/admin/crews` | master **or admin** | Membership moves = master or admin |
 
 ### Auth session persistence
 
@@ -461,9 +462,9 @@ The idle timer is an **app idle timer**, separate from Supabase JWT expiry. If J
 
 Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
-RLS: employees see own attendance and read own crew schedule; **admin + master** read desk data; **writes** (schedule, memberships, profiles, QR table) require **master**; **desk punches** on `/admin/live` — admin + master may insert/update/delete `attendance_events` for desk corrections (`method=manual` on insert/update, editable `recorded_at` in America/Chicago); **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
+RLS: employees see own attendance and read own crew schedule; **admin + master** read desk data; **schedule and crew membership writes** are admin + master; **profile / site / QR table writes** require **master**; **desk punches** on `/admin/live` — admin + master may insert/update/delete `attendance_events` for desk corrections (`method=manual` on insert/update, editable `recorded_at` in America/Chicago); **kiosk** reads active sites + mints QR only; employees/kiosk never read `qr_tokens` directly.
 
-Apply migrations `supabase/migrations/20251215000009_desk_punch_rls.sql` and `supabase/migrations/20251215000011_desk_punch_update_rls.sql` on the Supabase project so admin can insert and correct manual desk punches (Pages deploy alone does not run SQL).
+Apply migrations `supabase/migrations/20251215000009_desk_punch_rls.sql`, `supabase/migrations/20251215000011_desk_punch_update_rls.sql`, and `supabase/migrations/20251216000012_admin_schedule_crew_write.sql` on the Supabase project so admin can insert/correct desk punches and save schedule/crew changes (Pages deploy alone does not run SQL).
 
 ---
 

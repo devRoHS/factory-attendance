@@ -8,13 +8,13 @@ import {
   type ActiveMembership,
   type CrewMembershipBoard,
 } from '../lib/crews'
-import { canWriteAdmin } from '../lib/roles'
+import { canEditScheduleAndCrews } from '../lib/roles'
 import { chicagoTodayYmd } from '../lib/time'
 import { APP_TIMEZONE, type Crew } from '../types/database'
 
 export function AdminCrewsPage() {
   const { profile } = useAuth()
-  const canWrite = canWriteAdmin(profile?.role)
+  const canWrite = canEditScheduleAndCrews(profile?.role)
   const [asOf] = useState(() => chicagoTodayYmd())
   const [board, setBoard] = useState<CrewMembershipBoard | null>(null)
   const [loading, setLoading] = useState(true)
@@ -97,12 +97,6 @@ export function AdminCrewsPage() {
         <h2>조 멤버십</h2>
         <p className="muted">
           인원을 조 간에 이동합니다. 변경 기준일 {asOf} ({APP_TIMEZONE})
-          {!canWrite && (
-            <>
-              {' '}
-              · <strong>조회 전용</strong> (Master만 배정·이동 가능).
-            </>
-          )}
         </p>
 
         <div className="schedule-toolbar">
