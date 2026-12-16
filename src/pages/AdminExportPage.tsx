@@ -149,9 +149,6 @@ export function AdminExportPage() {
         <div className="export-toolbar">
           <div className="export-toolbar-copy">
             <h2>이력관리</h2>
-            <p className="muted export-toolbar-hint">
-              출퇴근 페어 미리보기 · 엑셀(.xlsx) 다운로드 (America/Chicago).
-            </p>
           </div>
           <div className="export-toolbar-actions btn-row">
             <button

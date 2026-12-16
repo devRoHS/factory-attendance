@@ -353,11 +353,6 @@ export function QrKioskPage() {
     <>
       <section className="panel panel-spaced">
         <h2>화면 시작</h2>
-        <p className="muted">
-          키오스크 모드로 들어가 짧은 TTL 토큰을 발급하고 만료 전에 재발급합니다.
-          입구 폰에 이 {kioskOnly ? '키오스크' : '관리'} 세션을 유지하세요
-          (화면 고정 / Screen pinning — README).
-        </p>
 
         {sitesError && (
           <p className="banner banner-error" role="alert">

@@ -1013,10 +1013,6 @@ h3 {
   min-width: 0;
 }
 
-.export-toolbar-hint {
-  margin: 0.35rem 0 0;
-}
-
 .export-toolbar-actions {
   flex: 0 0 auto;
   align-items: center;

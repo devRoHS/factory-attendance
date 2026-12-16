@@ -22,12 +22,17 @@ export function isMasterRole(role: UserRole | null | undefined): boolean {
   return role === 'master'
 }
 
-/** Admin desk access: master (full) or admin (read-only). */
+/** Admin desk access: master or admin. */
 export function canAccessAdminDesk(role: UserRole | null | undefined): boolean {
   return role === 'master' || role === 'admin'
 }
 
-/** Write actions on admin pages (schedule, crews, QR mint). */
+/** Schedule grid and crew membership edits (master + admin). */
+export function canEditScheduleAndCrews(role: UserRole | null | undefined): boolean {
+  return role === 'master' || role === 'admin'
+}
+
+/** Master-only write actions that are not schedule/crew (QR mint). */
 export function canWriteAdmin(role: UserRole | null | undefined): boolean {
   return role === 'master'
 }
