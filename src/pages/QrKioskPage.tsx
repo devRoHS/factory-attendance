@@ -29,7 +29,7 @@ type WakeLockSentinelLike = {
 export function QrKioskPage() {
   const { profile } = useAuth()
   const kioskOnly = isKioskRole(profile?.role)
-  /** Master or kiosk may mint; admin desk is view-only on this page. */
+  /** Master or kiosk may mint on this page. */
   const canMint = canWriteAdmin(profile?.role) || kioskOnly
 
   const [sites, setSites] = useState<Site[]>([])

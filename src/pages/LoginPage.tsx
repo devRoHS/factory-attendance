@@ -32,6 +32,13 @@ function safeNextPath(raw: string | null, role: UserRole): string {
   // master | admin desk — land on live status, not a link list
   if (decoded.startsWith('/app')) return '/admin/live'
   if (decoded === '/admin') return '/admin/live'
+  // Admin cannot open the QR kiosk; bounce ?next= to the desk home.
+  if (
+    role === 'admin' &&
+    (decoded === '/admin/qr' || decoded.startsWith('/admin/qr?'))
+  ) {
+    return '/admin/live'
+  }
   return decoded
 }
 

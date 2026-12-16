@@ -6,7 +6,7 @@ import type { UserRole } from '../types/database'
 
 interface ProtectedRouteProps {
   children: ReactNode
-  /** Single role or any of several (e.g. admin | kiosk for `/admin/qr`). */
+  /** Single role or any of several (e.g. master | kiosk for `/admin/qr`). */
   role?: UserRole | UserRole[]
 }
 

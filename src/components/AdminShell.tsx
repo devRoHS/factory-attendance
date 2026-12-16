@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import {
   canAccessAccounts,
+  canAccessQrKiosk,
   canAccessRawHistory,
   roleLabelKo,
 } from '../lib/roles'
@@ -19,6 +20,8 @@ const TABS: {
   masterOnly?: boolean
   /** Raw punch History — Master only (separate from 이력관리). */
   rawHistoryOnly?: boolean
+  /** QR kiosk tab — Master only on the desk (admin must not see). */
+  qrKioskOnly?: boolean
 }[] = [
   { to: '/admin/live', label: '실시간 현황' },
   { to: '/admin/schedule', label: '스케줄' },
@@ -28,21 +31,23 @@ const TABS: {
   { to: '/admin/settlement', label: '월정산' },
   { to: '/admin/export', label: '이력관리' },
   { to: '/admin/history', label: 'History', rawHistoryOnly: true },
-  { to: '/admin/qr', label: 'QR' },
+  { to: '/admin/qr', label: 'QR', qrKioskOnly: true },
 ]
 
 /**
  * Admin desk chrome matching sample top-tab pattern.
  * 실시간 현황 is first; other desk areas are peer tabs.
- * 계정 + History (raw punch) are Master-only; 월정산/이력관리 are admin+master.
+ * 계정 + History (raw punch) + QR are Master-only; 월정산/이력관리 are admin+master.
  */
 export function AdminShell({ children }: AdminShellProps) {
   const { profile } = useAuth()
   const showAccounts = canAccessAccounts(profile?.role)
   const showRawHistory = canAccessRawHistory(profile?.role)
+  const showQrKiosk = canAccessQrKiosk(profile?.role)
   const tabs = TABS.filter((tab) => {
     if (tab.masterOnly && !showAccounts) return false
     if (tab.rawHistoryOnly && !showRawHistory) return false
+    if (tab.qrKioskOnly && !showQrKiosk) return false
     return true
   })
 
