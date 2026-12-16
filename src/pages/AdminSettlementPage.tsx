@@ -260,12 +260,13 @@ export function AdminSettlementPage() {
                     min={0}
                     step={1}
                     inputMode="decimal"
-                    placeholder="예: 300 dollars"
+                    placeholder="예: 300달러"
                     value={unitPrice}
                     disabled={closed}
                     onChange={(e) => setUnitPrice(e.target.value)}
                     onBlur={onUnitPriceBlur}
                   />
+                  <span className="settle-rate-example">예: 300달러</span>
                 </label>
               </div>
             </div>
