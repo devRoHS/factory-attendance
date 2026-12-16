@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import {
+  factoryClosedDatesFromAssignments,
   listActiveCrews,
   listShiftAssignmentsInRange,
   slotLabel,
@@ -83,6 +84,8 @@ export interface MonthlySettlement {
   vacancyPersonDays: number
   shiftSlotCount: number
   vacancyShiftCount: number
+  /** CT dates marked 공장휴무. Those dates leave capacity and vacancy. */
+  factoryClosedDayCount: number
   crewSummaries: SettlementCrewSummary[]
   employeeDays: SettlementEmployeeDays[]
   vacancyShifts: SettlementShiftRow[]
@@ -261,15 +264,18 @@ export function settlementCalendarDays(ymd: string): number {
 }
 
 /**
- * Month capacity (월 정원 인일): every calendar day × day+night × headcount.
- * Independent of whether those shifts are scheduled.
+ * Month capacity (월 정원 인일): open calendar days × day+night × headcount.
+ * A 공장휴무 date removes that date's day and night slots. A crew 휴일 does not.
  */
-export function settlementMonthCapacityPersonDays(ymd: string): number {
-  return (
-    settlementCalendarDays(ymd) *
-    2 *
-    SETTLEMENT_EXPECTED_HEADCOUNT
+export function settlementMonthCapacityPersonDays(
+  ymd: string,
+  factoryClosedDayCount = 0,
+): number {
+  const openDays = Math.max(
+    0,
+    settlementCalendarDays(ymd) - Math.max(0, factoryClosedDayCount),
   )
+  return openDays * 2 * SETTLEMENT_EXPECTED_HEADCOUNT
 }
 
 function eachYmdInMonth(monthStartYmd: string): string[] {
@@ -288,8 +294,10 @@ function dateSlotKey(workDate: string, slot: 'day' | 'night'): string {
 /**
  * Build monthly vendor settlement from shift_assignments + attendance_events.
  *
- * 월 정원 인일 is calendar-based: days-in-month × 2 (주간+야간) × 4.
- * 실출근 is still schedule + attendance. Unscheduled calendar day/night
+ * 월 정원 인일 is calendar-based: open days × 2 (주간+야간) × 4.
+ * 공장휴무 dates are excluded from capacity, 실출근, and 결원.
+ * A normal 휴일 for one crew does not close the factory.
+ * 실출근 is still schedule + attendance. Unscheduled open day/night
  * shifts count as full 결원 so month 결원 = 정원 − 실출근.
  */
 export async function buildMonthlySettlement(
@@ -311,10 +319,15 @@ export async function buildMonthlySettlement(
 
   const crews = crewsRes.data
   const crewById = new Map(crews.map((c) => [c.id, c]))
+  const factoryClosedDates = factoryClosedDatesFromAssignments(asgRes.data)
+  const factoryClosedDayCount = [...factoryClosedDates].filter(
+    (d) => d >= monthStartYmd && d <= monthEndYmd,
+  ).length
 
   const working = asgRes.data.filter(
     (a): a is typeof a & { slot: 'day' | 'night' } =>
-      a.slot === 'day' || a.slot === 'night',
+      (a.slot === 'day' || a.slot === 'night') &&
+      !factoryClosedDates.has(a.work_date),
   )
 
   const { data: memRaw, error: memError } = await supabase
@@ -471,6 +484,7 @@ export async function buildMonthlySettlement(
   /** One vendor capacity row per calendar day × 주간/야간 (정원 basis). */
   const capacityRows: SettlementShiftRow[] = []
   for (const workDate of eachYmdInMonth(monthStartYmd)) {
+    if (factoryClosedDates.has(workDate)) continue
     for (const slot of ['day', 'night'] as const) {
       const scheduled = scheduledByDateSlot.get(dateSlotKey(workDate, slot)) ?? []
       if (scheduled.length === 0) {
@@ -589,11 +603,14 @@ export async function buildMonthlySettlement(
     }))
     .sort((a, b) => a.employeeName.localeCompare(b.employeeName, 'ko'))
 
-  const expectedPersonDays = settlementMonthCapacityPersonDays(monthStartYmd)
+  const expectedPersonDays = settlementMonthCapacityPersonDays(
+    monthStartYmd,
+    factoryClosedDayCount,
+  )
   const presentPersonDays = capacityRows.reduce((s, r) => s + r.present, 0)
   const vacancyPersonDays = capacityRows.reduce((s, r) => s + r.vacancy, 0)
   const vacancyShifts = capacityRows.filter((r) => r.vacancy > 0)
-  const shiftSlotCount = calendarDays * 2
+  const shiftSlotCount = (calendarDays - factoryClosedDayCount) * 2
 
   return {
     data: {
@@ -606,6 +623,7 @@ export async function buildMonthlySettlement(
       vacancyPersonDays,
       shiftSlotCount,
       vacancyShiftCount: vacancyShifts.length,
+      factoryClosedDayCount,
       crewSummaries,
       employeeDays,
       vacancyShifts,
@@ -834,7 +852,12 @@ export async function buildSettlementXlsx(opts: {
 /** Display helper matching sample: "31일 × 4명 × 주·야 2교대". */
 export function capacityFootnote(s: MonthlySettlement): string {
   const days = settlementCalendarDays(s.monthStartYmd)
-  return `${days}일 × ${SETTLEMENT_EXPECTED_HEADCOUNT}명 × 주·야 2교대`
+  const closed = s.factoryClosedDayCount ?? 0
+  if (closed <= 0) {
+    return `${days}일 × ${SETTLEMENT_EXPECTED_HEADCOUNT}명 × 주·야 2교대`
+  }
+  const openDays = Math.max(0, days - closed)
+  return `${openDays}일 × ${SETTLEMENT_EXPECTED_HEADCOUNT}명 × 주·야 2교대 (공장휴무 ${closed}일 제외)`
 }
 
 export function presentFootnote(s: MonthlySettlement): string {

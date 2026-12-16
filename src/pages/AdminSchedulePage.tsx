@@ -9,7 +9,10 @@ import {
   type StartingPair,
 } from '../lib/rotation'
 import {
+  applyFactoryClosedToGrid,
   clearAssignmentsInView,
+  FACTORY_CLOSED_SLOT,
+  isFactoryClosedSlot,
   listActiveCrews,
   listShiftAssignmentsInRange,
   pushAssignmentsInView,
@@ -47,7 +50,8 @@ const SLOT_OPTIONS: { value: '' | ShiftSlot; label: string }[] = [
   { value: '', label: '—' },
   { value: 'day', label: '주간' },
   { value: 'night', label: '야간' },
-  { value: 'off', label: '휴무' },
+  { value: 'off', label: '휴일' },
+  { value: 'closed', label: '공장휴무' },
 ]
 
 export function AdminSchedulePage() {
@@ -133,8 +137,14 @@ export function AdminSchedulePage() {
       for (const row of data) {
         next[cellKey(row.crew_id, row.work_date)] = row.slot
       }
-      setGrid(next)
-      setBaseline({ ...next })
+      const normalized = applyFactoryClosedToGrid({
+        grid: next,
+        crewIds: crews.map((c) => c.id),
+        dates: datesInInclusiveRange(rangeStart, rangeEnd),
+        cellKey,
+      })
+      setGrid(normalized)
+      setBaseline({ ...normalized })
       setError(null)
       setStatus(null)
       setLoading(false)
@@ -182,7 +192,25 @@ export function AdminSchedulePage() {
   }
 
   function setCell(crewId: string, workDate: string, slot: SlotDraft) {
-    setGrid((prev) => ({ ...prev, [cellKey(crewId, workDate)]: slot }))
+    setGrid((prev) => {
+      const next = { ...prev }
+      const dateWasClosed = crews.some((crew) =>
+        isFactoryClosedSlot(prev[cellKey(crew.id, workDate)]),
+      )
+      if (slot === FACTORY_CLOSED_SLOT) {
+        for (const crew of crews) {
+          next[cellKey(crew.id, workDate)] = FACTORY_CLOSED_SLOT
+        }
+      } else if (dateWasClosed) {
+        for (const crew of crews) {
+          next[cellKey(crew.id, workDate)] =
+            crew.id === crewId ? slot : null
+        }
+      } else {
+        next[cellKey(crewId, workDate)] = slot
+      }
+      return next
+    })
     setStatus(null)
   }
 
@@ -314,7 +342,12 @@ export function AdminSchedulePage() {
         if (dayIndex < 0) continue
         next[cellKey(row.crew_id, dates[dayIndex])] = row.slot
       }
-      return next
+      return applyFactoryClosedToGrid({
+        grid: next,
+        crewIds: crews.map((c) => c.id),
+        dates,
+        cellKey,
+      })
     })
     setStatus(`이전 주(${formatWeekRange(prevMonday)})에서 복사했습니다. 저장해야 게시됩니다.`)
   }
@@ -339,7 +372,14 @@ export function AdminSchedulePage() {
       setError(saveError)
       return
     }
-    setBaseline({ ...grid })
+    const published = applyFactoryClosedToGrid({
+      grid,
+      crewIds: crews.map((c) => c.id),
+      dates,
+      cellKey,
+    })
+    setGrid(published)
+    setBaseline({ ...published })
     setStatus(
       viewMode === 'week'
         ? '주간 스케줄을 저장·게시했습니다.'

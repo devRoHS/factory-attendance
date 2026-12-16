@@ -54,6 +54,72 @@ export async function listShiftAssignmentsInRange(
 
 export type SlotDraft = ShiftSlot | null
 
+export const FACTORY_CLOSED_SLOT: ShiftSlot = 'closed'
+
+export function isFactoryClosedSlot(
+  slot: ShiftSlot | null | undefined,
+): boolean {
+  return slot === FACTORY_CLOSED_SLOT
+}
+
+/** Dates where any crew cell is 공장휴무. One crew is enough to close the factory. */
+export function factoryClosedDatesFromAssignments(
+  rows: { work_date: string; slot: ShiftSlot | null | undefined }[],
+): Set<string> {
+  const dates = new Set<string>()
+  for (const row of rows) {
+    if (isFactoryClosedSlot(row.slot)) dates.add(row.work_date)
+  }
+  return dates
+}
+
+/**
+ * If any crew on a date is 공장휴무, paint every crew on that date closed.
+ * Saving then applies a factory-closed day, not one crew's day off.
+ */
+export function applyFactoryClosedToGrid(options: {
+  grid: Record<string, SlotDraft>
+  crewIds: string[]
+  dates: string[]
+  cellKey: (crewId: string, workDate: string) => string
+}): Record<string, SlotDraft> {
+  const { grid, crewIds, dates, cellKey } = options
+  const next = { ...grid }
+  for (const workDate of dates) {
+    const closed = crewIds.some((crewId) =>
+      isFactoryClosedSlot(next[cellKey(crewId, workDate)]),
+    )
+    if (!closed) continue
+    for (const crewId of crewIds) {
+      next[cellKey(crewId, workDate)] = FACTORY_CLOSED_SLOT
+    }
+  }
+  return next
+}
+
+export function applyFactoryClosedToRows(
+  rows: { crew_id: string; work_date: string; slot: SlotDraft }[],
+  crewIds: string[],
+): { crew_id: string; work_date: string; slot: SlotDraft }[] {
+  const closedDates = factoryClosedDatesFromAssignments(rows)
+  if (closedDates.size === 0) return rows.map((r) => ({ ...r }))
+
+  const byKey = new Map<string, { crew_id: string; work_date: string; slot: SlotDraft }>()
+  for (const row of rows) {
+    byKey.set(`${row.crew_id}|${row.work_date}`, { ...row })
+  }
+  for (const workDate of closedDates) {
+    for (const crewId of crewIds) {
+      byKey.set(`${crewId}|${workDate}`, {
+        crew_id: crewId,
+        work_date: workDate,
+        slot: FACTORY_CLOSED_SLOT,
+      })
+    }
+  }
+  return [...byKey.values()]
+}
+
 /**
  * Within a fixed date list (current week/month view), shift crew slots from
  * `fromYmd` onward by `pushDays`. Days that would land outside `dates` are
@@ -125,10 +191,12 @@ export function clearAssignmentsInView(options: {
 export async function saveShiftAssignments(
   rows: { crew_id: string; work_date: string; slot: SlotDraft }[],
 ): Promise<{ error: string | null }> {
-  const toUpsert = rows.filter(
+  const crewIds = [...new Set(rows.map((r) => r.crew_id))]
+  const expanded = applyFactoryClosedToRows(rows, crewIds)
+  const toUpsert = expanded.filter(
     (r): r is { crew_id: string; work_date: string; slot: ShiftSlot } => r.slot !== null,
   )
-  const toClear = rows.filter((r) => r.slot === null)
+  const toClear = expanded.filter((r) => r.slot === null)
 
   if (toUpsert.length > 0) {
     const { error } = await supabase.from('shift_assignments').upsert(
@@ -139,7 +207,7 @@ export async function saveShiftAssignments(
       })),
       { onConflict: 'crew_id,work_date' },
     )
-    if (error) return { error: error.message }
+    if (error) return { error: friendlyShiftSaveError(error.message) }
   }
 
   for (const row of toClear) {
@@ -148,10 +216,29 @@ export async function saveShiftAssignments(
       .delete()
       .eq('crew_id', row.crew_id)
       .eq('work_date', row.work_date)
-    if (error) return { error: error.message }
+    if (error) return { error: friendlyShiftSaveError(error.message) }
   }
 
   return { error: null }
+}
+
+function friendlyShiftSaveError(message: string): string {
+  if (/invalid input value for enum shift_slot/i.test(message)) {
+    return '공장휴무를 저장하려면 Supabase SQL Editor에서 supabase/migrations/20251216000013_factory_closed_slot.sql 을 먼저 실행하세요.'
+  }
+  return message
+}
+
+/** True when any visible assignment on this CT date is 공장휴무. */
+export async function isFactoryClosedOnDate(
+  workDate: string,
+): Promise<{ closed: boolean; error: string | null }> {
+  const { data, error } = await listShiftAssignmentsInRange(workDate, workDate)
+  if (error) return { closed: false, error }
+  return {
+    closed: factoryClosedDatesFromAssignments(data).has(workDate),
+    error: null,
+  }
 }
 
 export async function getMyActiveMembership(
@@ -315,20 +402,23 @@ export function slotLabel(slot: ShiftSlot | null | undefined): string {
   if (!slot) return '미정'
   if (slot === 'day') return '주간'
   if (slot === 'night') return '야간'
-  return '휴무'
+  if (slot === 'closed') return '공장휴무'
+  return '휴일'
 }
 
-/** Short badge letter for week strip (주/야/휴). */
+/** Short badge letter for week strip (주/야/휴/공). */
 export function slotShortLabel(slot: ShiftSlot | null | undefined): string {
   if (slot === 'day') return '주'
   if (slot === 'night') return '야'
   if (slot === 'off') return '휴'
+  if (slot === 'closed') return '공'
   return '—'
 }
 
 export function slotHoursLabel(slot: ShiftSlot | null | undefined): string {
   if (slot === 'day') return '06:00 – 18:00'
   if (slot === 'night') return '18:00 – 06:00'
-  if (slot === 'off') return '휴무'
+  if (slot === 'off') return '휴일'
+  if (slot === 'closed') return '공장휴무'
   return '배정 없음'
 }

@@ -143,9 +143,9 @@ export function applyRotationToGrid(
 /** Short Korean summary of the pattern for the admin UI. */
 export function rotationPatternSummaryKo(startingPair: StartingPair): string {
   if (startingPair === 'AB') {
-    return '1–3일: A 주간 · B 야간 (C·D 휴무) → 4–6일: C 주간 · D 야간 (A·B 휴무) → 반복'
+    return '1–3일: A 주간 · B 야간 (C·D 휴일) → 4–6일: C 주간 · D 야간 (A·B 휴일) → 반복'
   }
-  return '1–3일: C 주간 · D 야간 (A·B 휴무) → 4–6일: A 주간 · B 야간 (C·D 휴무) → 반복'
+  return '1–3일: C 주간 · D 야간 (A·B 휴일) → 4–6일: A 주간 · B 야간 (C·D 휴일) → 반복'
 }
 
 /** Next calendar date after a full cycle (for previews). */

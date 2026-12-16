@@ -98,11 +98,13 @@ type MessageKey =
   | 'slotDay'
   | 'slotNight'
   | 'slotOff'
+  | 'slotClosed'
   | 'slotTbd'
   | 'slotNone'
   | 'slotShortDay'
   | 'slotShortNight'
   | 'slotShortOff'
+  | 'slotShortClosed'
 
 const messages: Record<UiLocale, Record<MessageKey, string>> = {
   KR: {
@@ -159,12 +161,14 @@ const messages: Record<UiLocale, Record<MessageKey, string>> = {
     historyFootnote: '기록이 다르면 관리자에게 수정을 요청하세요.',
     slotDay: '주간',
     slotNight: '야간',
-    slotOff: '휴무',
+    slotOff: '휴일',
+    slotClosed: '공장휴무',
     slotTbd: '미정',
     slotNone: '배정 없음',
     slotShortDay: '주',
     slotShortNight: '야',
     slotShortOff: '휴',
+    slotShortClosed: '공',
   },
   EN: {
     navHome: 'Home',
@@ -221,11 +225,13 @@ const messages: Record<UiLocale, Record<MessageKey, string>> = {
     slotDay: 'Day',
     slotNight: 'Night',
     slotOff: 'Off',
+    slotClosed: 'Factory closed',
     slotTbd: 'TBD',
     slotNone: 'Unassigned',
     slotShortDay: 'D',
     slotShortNight: 'N',
     slotShortOff: 'Off',
+    slotShortClosed: 'C',
   },
 }
 
@@ -250,6 +256,7 @@ export function slotLabelI18n(
   if (!slot) return t(locale, 'slotTbd')
   if (slot === 'day') return t(locale, 'slotDay')
   if (slot === 'night') return t(locale, 'slotNight')
+  if (slot === 'closed') return t(locale, 'slotClosed')
   return t(locale, 'slotOff')
 }
 
@@ -260,6 +267,7 @@ export function slotShortLabelI18n(
   if (slot === 'day') return t(locale, 'slotShortDay')
   if (slot === 'night') return t(locale, 'slotShortNight')
   if (slot === 'off') return t(locale, 'slotShortOff')
+  if (slot === 'closed') return t(locale, 'slotShortClosed')
   return '—'
 }
 
@@ -270,6 +278,7 @@ export function slotHoursLabelI18n(
   if (slot === 'day') return '06:00 – 18:00'
   if (slot === 'night') return '18:00 – 06:00'
   if (slot === 'off') return t(locale, 'slotOff')
+  if (slot === 'closed') return t(locale, 'slotClosed')
   return t(locale, 'slotNone')
 }
 
