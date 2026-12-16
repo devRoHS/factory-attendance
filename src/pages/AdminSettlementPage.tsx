@@ -266,7 +266,6 @@ export function AdminSettlementPage() {
                     onChange={(e) => setUnitPrice(e.target.value)}
                     onBlur={onUnitPriceBlur}
                   />
-                  <span className="settle-rate-example">예: 300달러</span>
                 </label>
               </div>
             </div>
