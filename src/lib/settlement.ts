@@ -638,6 +638,8 @@ export async function buildSettlementXlsx(opts: {
   const {
     addBrandBanner,
     autofitColumns,
+    EXCEL_BRAND_BLUE,
+    EXCEL_HEADER_FONT,
     styleDataCell,
     styleHeaderRow,
     styleMetricRow,
@@ -724,6 +726,47 @@ export async function buildSettlementXlsx(opts: {
   summary.getColumn(1).width = 16
   summary.getColumn(2).width = 36
 
+  // Employee credited work days live on the summary sheet (same roster filter).
+  const empTitleRowIdx = 14 + s.crewSummaries.length + 1
+  const empTitleRow = summary.getRow(empTitleRowIdx)
+  empTitleRow.getCell(1).value = '직원별 근무일수'
+  empTitleRow.getCell(1).font = {
+    name: EXCEL_HEADER_FONT,
+    bold: true,
+    size: 12,
+    color: { argb: `FF${EXCEL_BRAND_BLUE}` },
+  }
+  empTitleRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left' }
+  empTitleRow.height = 20
+
+  const empHeaders = ['직원', '조', '근무일수']
+  const empHeaderRowIdx = empTitleRowIdx + 1
+  const empHeaderRow = summary.getRow(empHeaderRowIdx)
+  empHeaders.forEach((h, i) => {
+    empHeaderRow.getCell(i + 1).value = h
+  })
+  styleHeaderRow(empHeaderRow, empHeaders.length)
+
+  s.employeeDays.forEach((e, idx) => {
+    const row = summary.getRow(empHeaderRowIdx + 1 + idx)
+    const zebra = idx % 2 === 1
+    const values: (string | number)[] = [e.employeeName, e.crewName, e.workDays]
+    const aligns: Array<'left' | 'center' | 'right'> = ['left', 'center', 'center']
+    values.forEach((v, i) => {
+      const cell = row.getCell(i + 1)
+      cell.value = v
+      styleDataCell(cell, { align: aligns[i]!, zebra })
+    })
+    row.height = 18
+  })
+
+  const longestEmpName = s.employeeDays.reduce(
+    (max, e) => Math.max(max, e.employeeName.length),
+    '직원'.length,
+  )
+  summary.getColumn(1).width = Math.max(16, Math.min(36, longestEmpName + 2))
+  summary.getColumn(3).width = Math.max(summary.getColumn(3).width ?? 10, 12)
+
   // --- Vacancy shifts sheet ---
   const vac = workbook.addWorksheet('결원 발생 교대', {
     views: [{ state: 'frozen', ySplit: 5 }],
@@ -781,37 +824,6 @@ export async function buildSettlementXlsx(opts: {
   vac.getColumn(1).width = 14
   vac.getColumn(7).width = 22
   vac.getColumn(8).width = 36
-
-  // --- Employee credited work days ---
-  const empSheet = workbook.addWorksheet('직원별 근무일수', {
-    views: [{ state: 'frozen', ySplit: 5 }],
-  })
-  await addBrandBanner(workbook, empSheet, { ...bannerOpts, mergeCols: 6 })
-
-  const empHeaders = ['직원', '조', '근무일수']
-  const empHeaderRow = empSheet.getRow(5)
-  empHeaders.forEach((h, i) => {
-    empHeaderRow.getCell(i + 1).value = h
-  })
-  styleHeaderRow(empHeaderRow, empHeaders.length)
-
-  s.employeeDays.forEach((e, idx) => {
-    const row = empSheet.getRow(6 + idx)
-    const zebra = idx % 2 === 1
-    const values: (string | number)[] = [e.employeeName, e.crewName, e.workDays]
-    const aligns: Array<'left' | 'center' | 'right'> = ['left', 'center', 'center']
-    values.forEach((v, i) => {
-      const cell = row.getCell(i + 1)
-      cell.value = v
-      styleDataCell(cell, { align: aligns[i]!, zebra })
-    })
-    row.height = 18
-  })
-
-  autofitColumns(empSheet, 10, 36)
-  empSheet.getColumn(1).width = 28
-  empSheet.getColumn(2).width = 18
-  empSheet.getColumn(3).width = 12
 
   const buffer = await workbook.xlsx.writeBuffer()
   return new Blob([buffer], {
