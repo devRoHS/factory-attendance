@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { AdminShell } from '../components/AdminShell'
 import { useAuth } from '../contexts/AuthContext'
 import {
-  liveStatusLabel,
+  liveStatusDisplayLabel,
   loadLiveStatus,
   recordDeskPunch,
   type LiveClockStatus,
@@ -24,7 +24,7 @@ import {
 import { type AttendanceEventType, type Site } from '../types/database'
 
 function statusClass(status: LiveClockStatus, late: boolean): string {
-  if (late && (status === 'clocked_in' || status === 'clocked_out')) {
+  if (late && status === 'clocked_in') {
     return 'pill-status pill-warn'
   }
   switch (status) {
@@ -37,14 +37,6 @@ function statusClass(status: LiveClockStatus, late: boolean): string {
     case 'off':
       return 'pill-status pill-off'
   }
-}
-
-function statusLabel(status: LiveClockStatus, late: boolean): string {
-  const base = liveStatusLabel(status)
-  if (late && (status === 'clocked_in' || status === 'clocked_out')) {
-    return `${base} · 지각`
-  }
-  return base
 }
 
 type FlatRow = LiveMemberRow & {
@@ -492,7 +484,7 @@ export function AdminLivePage() {
                         : '—'}
                     </span>
                     <span className={statusClass(m.status, m.late)}>
-                      {statusLabel(m.status, m.late)}
+                      {liveStatusDisplayLabel(m.status, m.late)}
                     </span>
                     <span className="muted">{m.siteName ?? '—'}</span>
                     {allowPunch && (

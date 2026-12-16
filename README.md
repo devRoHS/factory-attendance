@@ -253,7 +253,7 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 
 1. Sign in as **master** or **admin** → **실시간 현황** (`/admin/live`).
 2. Confirm today’s CT date and each active crew with today’s slot (Day / Night / Off / Not set).
-3. Members show **근무중** / **미출근** / **퇴근** (or **휴무** when the crew is Off). Assigned Day/Night shifts mark **지각** when the first clock-in is more than 10 minutes after 06:00 (day) or 18:00 (night) CT.
+3. Members show **근무중** / **미출근** / **퇴근** (or **휴무** when the crew is Off). Assigned Day/Night shifts mark **근무중 · 지각** when the open clock-in is more than 10 minutes after 06:00 (day) or 18:00 (night) CT. Clock-out (**퇴근**) is never marked 지각.
 4. **데스크 출퇴근**: select employee (or **선택** on a row), optional site, edit **기록 시각 (CT)** (defaults to now), then **출근** or **퇴근**. Writes `attendance_events` with `method=manual` and `event_type` in/out (same types as QR).
 5. **시간 수정 (같은 날)**: if the employee already has an open clock-in **for that same CT day / night shift window**, pressing **출근** again **updates** that row (and re-evaluates 지각) instead of inserting a second `in`. Same for **퇴근** while already out that shift. Live / History / Export then share that effective punch.
 6. **다른 날짜 정보 수정**: set **기록 시각 (CT)** to the missing/wrong day (and time), then **출근** / **퇴근**.
