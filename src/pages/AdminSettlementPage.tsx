@@ -126,7 +126,7 @@ export function AdminSettlementPage() {
     }
     const ok = window.confirm(
       `${formatYearMonthKo(settlement.year, settlement.month)} 정산을 마감·확정할까요?\n` +
-        '확정 후 결원 상태가 「확정」으로 표시됩니다. (서버 잠금 없음 · 이 브라우저에만 저장)',
+        '확정 표시는 이 브라우저에만 저장됩니다. (서버 잠금 없음)',
     )
     if (!ok) return
     setSettlementMonthClosed(monthStart, true)
@@ -301,6 +301,38 @@ export function AdminSettlementPage() {
 
             <section
               className="adm-table-card"
+              aria-labelledby="employee-days-h"
+            >
+              <h2 id="employee-days-h" className="adm-table-title">
+                직원별 근무일수
+              </h2>
+              <div className="adm-table-scroll">
+                <div className="adm-grid-row settle-employee-grid adm-grid-head">
+                  <span>직원</span>
+                  <span>조</span>
+                  <span>근무일수</span>
+                </div>
+                {settlement.employeeDays.length === 0 ? (
+                  <p className="muted settle-empty">
+                    활성 직원이 없습니다.
+                  </p>
+                ) : (
+                  settlement.employeeDays.map((emp) => (
+                    <div
+                      key={emp.employeeId}
+                      className="adm-grid-row settle-employee-grid"
+                    >
+                      <span>{emp.employeeName}</span>
+                      <span>{emp.crewName}</span>
+                      <span>{emp.workDays}일</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+
+            <section
+              className="adm-table-card"
               aria-labelledby="vacancy-shifts-h"
             >
               <h2 id="vacancy-shifts-h" className="adm-table-title">
@@ -315,7 +347,7 @@ export function AdminSettlementPage() {
                   <span>실출근</span>
                   <span>결원</span>
                   <span>사유</span>
-                  <span>상태</span>
+                  <span>출근자</span>
                 </div>
                 {settlement.vacancyShifts.length === 0 ? (
                   <p className="muted settle-empty">
@@ -334,17 +366,7 @@ export function AdminSettlementPage() {
                       <span>{row.present}</span>
                       <span>{row.vacancy}</span>
                       <span>{row.reason}</span>
-                      <span>
-                        <span
-                          className={
-                            row.status === '판정 필요'
-                              ? 'pill-status pill-warn'
-                              : 'pill-status pill-ok'
-                          }
-                        >
-                          {row.status}
-                        </span>
-                      </span>
+                      <span className="settle-duty-names">{row.dutyLabel}</span>
                     </div>
                   ))
                 )}
