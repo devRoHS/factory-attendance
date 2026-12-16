@@ -89,8 +89,7 @@ code {
   width: min(100%, 280px);
   height: auto;
   margin: 0 0 1rem;
-  border-radius: 4px;
-  background: #000;
+  background: transparent;
 }
 
 .brand-mark {
