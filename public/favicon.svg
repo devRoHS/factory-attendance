@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="HYUNDAI MOVEX">
-  <!-- MOVEX geometric mark: yellow triangle offset behind green, on black -->
-  <rect width="32" height="32" fill="#000"/>
+  <!-- MOVEX geometric mark: yellow triangle offset behind green -->
   <g transform="translate(1.6 3.2) scale(0.204)">
     <path fill="#F9BE00" d="M61 0 L0 106 L122 106 Z"/>
     <path fill="#009844" d="M76 0 L15 106 L137 106 Z"/>
