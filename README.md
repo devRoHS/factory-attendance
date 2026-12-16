@@ -5,7 +5,7 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
-**Roles:** `master` (full write) · `admin` (desk + schedule/crew edits; accounts and QR mint stay Master) · `employee` · `kiosk`.  
+**Roles:** `master` (full write) · `admin` (desk + schedule/crew edits; accounts and the QR tab stay Master) · `employee` · `kiosk`.  
 **Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master.  
 **Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** / **Sign out** clears the session.  
 **Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장** / **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
@@ -116,7 +116,7 @@ where id = '<paste-auth-user-uuid-from-dashboard>';
 ```
 
 4. Sign in at `/login`. You should land on `/admin` with full write UI.
-5. Optional: create a separate `admin` account from **계정** for desk staff (schedule and crew edits allowed; 계정 and QR mint stay Master).
+5. Optional: create a separate `admin` account from **계정** for desk staff (schedule and crew edits allowed; 계정 and QR stay Master).
 
 ### 6. Create the entrance **kiosk** user (recommended)
 
@@ -325,7 +325,7 @@ Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00�
 ### Setup on the old phone
 
 1. Deploy or open the app URL on the **spare entrance phone** (Chrome/Samsung Internet preferred).
-2. Sign in as the dedicated **kiosk** user (preferred) — or admin if you have not created the kiosk account yet. Prefer kiosk so employees who touch the phone cannot reach live/history/export.
+2. Sign in as the dedicated **kiosk** user (preferred) — or **master** if you have not created the kiosk account yet. Prefer kiosk so employees who touch the phone cannot reach live/history/export. Admin cannot open the QR screen.
 3. You should be on **QR kiosk** (`/admin/qr`). Kiosk users cannot leave this page via in-app nav.
 4. Choose site + TTL (default 120s) → **Start kiosk display**.
 5. Tap **Fullscreen** if the browser did not enter fullscreen automatically.
@@ -376,7 +376,7 @@ Browsers differ; try in order:
    - Paste the raw token on `/app` → **Clock in** / **Clock out**.
 6. Confirm CT success time and recent events.
 7. Wait for auto-rotate (or tap **Rotate now**); an old token should fail.
-8. Confirm **admin** and **employee** logins still reach `/admin` and `/app` as before.
+8. Confirm **admin** does not see the QR tab and is redirected from `/admin/qr`; **master** still opens QR; **employee** still reaches `/app`.
 
 ---
 
@@ -384,7 +384,7 @@ Browsers differ; try in order:
 
 1. Apply migration `20251212000003_clock_qr_rpcs.sql` if you have not already.
 2. Ensure seed ran so **HK TP2** exists.
-3. Sign in as **admin** → **QR kiosk** (`/admin/qr`).
+3. Sign in as **master** → **QR** (`/admin/qr`). Admin cannot open this page.
 4. Use **Mint / rotate (testing)** without fullscreen, or start the kiosk.
 5. **Copy** the raw token (hash only is stored in DB).
 6. Sign out; sign in as an **employee**.
@@ -420,7 +420,7 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/history` | **master only** | History tab — raw punch audit (QR/manual) |
 | `/admin/export` | master **or admin** | 이력관리 — paired hours + Excel (.xlsx) |
 | `/admin/settlement` | master **or admin** | 월정산 — 4-person shift headcount / vacancy |
-| `/admin/qr` | master, admin, **or kiosk** | Mint: master/kiosk only; admin view-only; kiosk lands here only |
+| `/admin/qr` | **master or kiosk** | QR tab + mint; admin is redirected to `/admin/live`; kiosk lands here only |
 | `/admin/schedule` | master **or admin** | Week/month (+ calendar layout) + clear / push / AB·CD fill; save = master or admin |
 | `/admin/crews` | master **or admin** | Membership moves = master or admin |
 
@@ -576,7 +576,7 @@ Without this, login/session redirects can fail on the live site.
 ### D. Smoke-test on a phone
 
 1. Open the Pages URL on a phone browser → `/login`.
-2. Sign in as admin → `/admin`; as kiosk → `/admin/qr`; as employee → `/app`.
+2. Sign in as admin → `/admin`; as master → `/admin` with the **QR** tab; as kiosk → `/admin/qr`; as employee → `/app`.
 3. Hard-refresh or open a deep link like `/admin/qr` directly — it should load (Pages SPA fallback → `index.html`), not a Cloudflare 404.
 4. Entrance phone: bookmark the Pages URL (or `/admin/qr` after login) and use Screen pinning as in Phase 3.
 5. `/login` must **not** show “Supabase env vars are missing” after a successful Secret bake.

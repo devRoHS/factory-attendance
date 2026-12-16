@@ -3,8 +3,8 @@ import type { UserRole } from '../types/database'
 /** Roles that may open `/admin/*` desk pages (view). */
 export const ADMIN_DESK_ROLES: UserRole[] = ['master', 'admin']
 
-/** Roles that may open the QR kiosk page. */
-export const QR_KIOSK_ROLES: UserRole[] = ['master', 'admin', 'kiosk']
+/** Roles that may open the QR kiosk page. Admin desk does not include QR. */
+export const QR_KIOSK_ROLES: UserRole[] = ['master', 'kiosk']
 
 /** Default landing path after login for each role. */
 export function homePathForRole(role: UserRole): string {
@@ -57,8 +57,9 @@ export function canAccessRawHistory(
   return role === 'master'
 }
 
+/** QR tab + `/admin/qr` — Master or kiosk. Admin must not see or open it. */
 export function canAccessQrKiosk(role: UserRole | null | undefined): boolean {
-  return role === 'master' || role === 'admin' || role === 'kiosk'
+  return role === 'master' || role === 'kiosk'
 }
 
 /** Role pill in the shell. Master stays English; other roles use Korean. */
