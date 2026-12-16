@@ -225,11 +225,12 @@ export function setSettlementMonthClosed(
   }
 }
 
-export function formatWon(amount: number): string {
-  return new Intl.NumberFormat('ko-KR', {
+export function formatDollars(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: 'KRW',
-    maximumFractionDigits: 0,
+    currency: 'USD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount)
 }
 

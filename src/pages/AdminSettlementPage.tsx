@@ -7,7 +7,7 @@ import {
   settlementXlsxFilename,
   capacityFootnote,
   formatVacancyDate,
-  formatWon,
+  formatDollars,
   isSettlementMonthClosed,
   loadSettlementUnitPrice,
   presentFootnote,
@@ -251,21 +251,22 @@ export function AdminSettlementPage() {
                 <b className="adm-stat-deduction">
                   {deduction == null
                     ? `${settlement.vacancyPersonDays} × 1인일 단가`
-                    : formatWon(deduction)}
+                    : formatDollars(deduction)}
                 </b>
                 <label className="settle-rate-field">
-                  <span>1인일 단가 (계약 기준)</span>
+                  <span>1인일 단가 (계약 기준, 달러)</span>
                   <input
                     type="number"
                     min={0}
-                    step={1000}
-                    inputMode="numeric"
-                    placeholder="예: 150000"
+                    step={1}
+                    inputMode="decimal"
+                    placeholder="예: 300달러"
                     value={unitPrice}
                     disabled={closed}
                     onChange={(e) => setUnitPrice(e.target.value)}
                     onBlur={onUnitPriceBlur}
                   />
+                  <span className="settle-rate-example">예: 300달러</span>
                 </label>
               </div>
             </div>
