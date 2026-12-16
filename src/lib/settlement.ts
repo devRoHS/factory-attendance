@@ -5,7 +5,6 @@ import {
   slotLabel,
 } from './schedule'
 import {
-  listActiveEmployees,
   shiftWindowIso,
   type AdminAttendanceEvent,
 } from './attendance'
@@ -303,14 +302,12 @@ export async function buildMonthlySettlement(
   const { y: year, m: month } = parseYmd(monthStartYmd)
   const calendarDays = settlementCalendarDays(monthStartYmd)
 
-  const [crewsRes, asgRes, employeesRes] = await Promise.all([
+  const [crewsRes, asgRes] = await Promise.all([
     listActiveCrews(),
     listShiftAssignmentsInRange(monthStartYmd, monthEndYmd),
-    listActiveEmployees(),
   ])
   if (crewsRes.error) return { data: null, error: crewsRes.error }
   if (asgRes.error) return { data: null, error: asgRes.error }
-  if (employeesRes.error) return { data: null, error: employeesRes.error }
 
   const crews = crewsRes.data
   const crewById = new Map(crews.map((c) => [c.id, c]))
@@ -354,25 +351,13 @@ export async function buildMonthlySettlement(
     })
   }
 
-  const employeeIds = [
-    ...new Set([
-      ...memberships.map((m) => m.employee_id),
-      ...employeesRes.data.map((e) => e.id),
-    ]),
-  ]
+  // Employee-day table is the coded crew roster only. Active accounts with no
+  // crew membership (no roster code / unassigned test accounts) stay off it.
+  const employeeIds = [...new Set(memberships.map((m) => m.employee_id))]
   const employeeDayMap = new Map<
     string,
     SettlementEmployeeDays & { crewNames: Set<string> }
   >()
-  for (const emp of employeesRes.data) {
-    employeeDayMap.set(emp.id, {
-      employeeId: emp.id,
-      employeeName: emp.full_name,
-      crewName: '—',
-      workDays: 0,
-      crewNames: new Set(),
-    })
-  }
   for (const m of memberships) {
     const existing = employeeDayMap.get(m.employee_id) ?? {
       employeeId: m.employee_id,
@@ -597,12 +582,10 @@ export async function buildMonthlySettlement(
     )
 
   const employeeDays: SettlementEmployeeDays[] = [...employeeDayMap.values()]
+    .filter((row) => row.crewNames.size > 0)
     .map(({ crewNames, ...rest }) => ({
       ...rest,
-      crewName:
-        crewNames.size > 0
-          ? [...crewNames].sort((a, b) => a.localeCompare(b, 'ko')).join(' · ')
-          : '—',
+      crewName: [...crewNames].sort((a, b) => a.localeCompare(b, 'ko')).join(' · '),
     }))
     .sort((a, b) => a.employeeName.localeCompare(b.employeeName, 'ko'))
 

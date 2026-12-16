@@ -282,7 +282,7 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 2. Pick a CT calendar month. For each scheduled crew **주간/야간** shift that day, capacity is **4 people**.
 3. **실출근** = roster members with a clock-in in the shift window who are not 조퇴 (closed pair under 10 hours). **결원** = max(0, 4 − 실출근).
 4. Enter optional **1인일 단가** (contract rate; stored in this browser). **공제 산정** = 결원 인일 × 단가 when set.
-5. **Excel 다운로드** — branded `.xlsx` titled **HKTP2 CS 월간정산** (MOVEX logo, blue headers, borders, zebra rows; filename `HKTP2 CS 월간정산_YYYY-MM.xlsx`). Sheets: **월간정산 요약** + **직원별 근무일수** + **결원 발생 교대**. Settlement workbooks omit timezone text. 결원 발생 교대 lists credited 출근자 names (`-` when none). 직원별 근무일수 counts the same credited person-day rule as 실출근 인일, including active employees with zero days. **월 마감 · 확정** is a local browser flag only (no server lock / no migration).
+5. **Excel 다운로드** — branded `.xlsx` titled **HKTP2 CS 월간정산** (MOVEX logo, blue headers, borders, zebra rows; filename `HKTP2 CS 월간정산_YYYY-MM.xlsx`). Sheets: **월간정산 요약** + **직원별 근무일수** + **결원 발생 교대**. Settlement workbooks omit timezone text. 결원 발생 교대 lists credited 출근자 names (`-` when none). 직원별 근무일수 counts the same credited person-day rule as 실출근 인일 for coded crew-roster employees, including those with zero days. Unassigned accounts with no roster crew are omitted. **월 마감 · 확정** is a local browser flag only (no server lock / no migration).
 
 Employees never see these admin routes (ProtectedRoute + RLS).
 
