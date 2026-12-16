@@ -98,8 +98,7 @@ code {
   width: 28px;
   height: 22px;
   object-fit: contain;
-  background: #000;
-  border-radius: 3px;
+  background: transparent;
   flex-shrink: 0;
 }
 
