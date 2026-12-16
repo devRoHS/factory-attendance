@@ -314,7 +314,7 @@ export function AdminSettlementPage() {
                 </div>
                 {settlement.employeeDays.length === 0 ? (
                   <p className="muted settle-empty">
-                    활성 직원이 없습니다.
+                    배정된 직원이 없습니다.
                   </p>
                 ) : (
                   settlement.employeeDays.map((emp) => (
