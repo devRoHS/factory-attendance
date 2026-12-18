@@ -7,8 +7,11 @@ import {
   addUnscheduledPunch,
   crewJoLabel,
   defaultCorrectionLocal,
+  issueLabel,
   loadRecordsMonth,
   monthCellLabel,
+  rowHasIssue,
+  rowNeedsPunchCorrection,
   saveMissingPunch,
   type MonthCellKind,
   type RecordsMonth,
@@ -120,9 +123,11 @@ export function AdminRecordsPage() {
   const actionCount = data?.actionRows.length ?? 0
 
   function openEdit(row: RecordsRow) {
-    if (row.issue !== 'missing_in' && row.issue !== 'missing_out') return
+    if (!rowNeedsPunchCorrection(row)) return
     setEditingKey(row.key)
-    setEditLocal(defaultCorrectionLocal(row, row.issue === 'missing_in' ? 'in' : 'out'))
+    setEditLocal(
+      defaultCorrectionLocal(row, rowHasIssue(row, 'missing_in') ? 'in' : 'out'),
+    )
     setEditBasis('본인 확인')
     setEditReason('')
     setStatus(null)
@@ -459,20 +464,25 @@ export function AdminRecordsPage() {
                         : ''}
                     </span>
                     <span>{row.plannedLabel}</span>
-                    <span className={!row.clockInHm && row.issue === 'missing_in' ? 'rec-missing' : ''}>
-                      {row.clockInHm ?? (row.issue === 'missing_in' ? '누락' : '—')}
+                    <span className={!row.clockInHm && rowHasIssue(row, 'missing_in') ? 'rec-missing' : ''}>
+                      {row.clockInHm ?? (rowHasIssue(row, 'missing_in') ? '누락' : '—')}
                     </span>
-                    <span className={!row.clockOutHm && row.issue === 'missing_out' ? 'rec-missing' : ''}>
-                      {row.clockOutHm ?? (row.issue === 'missing_out' ? '누락' : '—')}
+                    <span className={!row.clockOutHm && rowHasIssue(row, 'missing_out') ? 'rec-missing' : ''}>
+                      {row.clockOutHm ?? (rowHasIssue(row, 'missing_out') ? '누락' : '—')}
                     </span>
                     <span>
-                      {row.issueLabel ? (
-                        <span
-                          className={
-                            row.issue === 'unscheduled' ? 'rec-pill rec-pill-extra' : 'rec-pill'
-                          }
-                        >
-                          {row.issueLabel}
+                      {row.issues.length > 0 ? (
+                        <span className="rec-pills">
+                          {row.issues.map((issue) => (
+                            <span
+                              key={issue}
+                              className={
+                                issue === 'unscheduled' ? 'rec-pill rec-pill-extra' : 'rec-pill'
+                              }
+                            >
+                              {issueLabel(issue)}
+                            </span>
+                          ))}
                         </span>
                       ) : row.cell === 'absent' ? (
                         <span className="muted">결근</span>
@@ -485,7 +495,7 @@ export function AdminRecordsPage() {
                       )}
                     </span>
                     <span>
-                      {row.issue === 'missing_in' || row.issue === 'missing_out' ? (
+                      {rowNeedsPunchCorrection(row) ? (
                         <button
                           type="button"
                           className={editingKey === row.key ? 'btn-primary rec-mini' : 'btn-secondary rec-mini'}
@@ -495,7 +505,7 @@ export function AdminRecordsPage() {
                         >
                           {editingKey === row.key ? '수정 중' : '수정'}
                         </button>
-                      ) : row.issue === 'unscheduled' ? (
+                      ) : rowHasIssue(row, 'unscheduled') ? (
                         <span className="muted">배정 없음</span>
                       ) : (
                         <span className="muted">—</span>
@@ -505,7 +515,7 @@ export function AdminRecordsPage() {
                   {editingKey === row.key && (
                     <div className="rec-edit">
                       <label>
-                        {row.issue === 'missing_in' ? '출근 시각' : '퇴근 시각'}
+                        {rowHasIssue(row, 'missing_in') ? '출근 시각' : '퇴근 시각'}
                         <input
                           className="rec-input"
                           type="datetime-local"

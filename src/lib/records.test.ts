@@ -3,9 +3,11 @@ import { chicagoLocalToIso } from './time'
 import {
   classifyRecordsShift,
   crewJoLabel,
+  defaultCorrectionLocal,
   monthCellLabel,
   punchesInWindow,
   selectShiftPunches,
+  type RecordsRow,
 } from './records'
 
 const DAY = '2026-12-15'
@@ -27,7 +29,7 @@ describe('records classification', () => {
       clockInIso: null,
       clockOutIso: null,
     })
-    expect(result).toEqual({ cell: 'absent', issue: null })
+    expect(result).toEqual({ cell: 'absent', issue: null, issues: [] })
     expect(monthCellLabel(result.cell)).toBe('결')
   })
 
@@ -40,7 +42,7 @@ describe('records classification', () => {
       clockInIso: null,
       clockOutIso: null,
     })
-    expect(result).toEqual({ cell: 'planned', issue: null })
+    expect(result).toEqual({ cell: 'planned', issue: null, issues: [] })
   })
 
   it('flags a missing clock-out after the shift window', () => {
@@ -52,7 +54,11 @@ describe('records classification', () => {
       clockInIso: chicagoLocalToIso(DAY, 6, 2, 0),
       clockOutIso: null,
     })
-    expect(result).toEqual({ cell: 'missing', issue: 'missing_out' })
+    expect(result).toEqual({
+      cell: 'missing',
+      issue: 'missing_out',
+      issues: ['missing_out'],
+    })
   })
 
   it('flags a clock-out with no clock-in', () => {
@@ -65,6 +71,23 @@ describe('records classification', () => {
       clockOutIso: chicagoLocalToIso('2026-12-16', 6, 1, 0),
     })
     expect(result.issue).toBe('missing_in')
+    expect(result.issues).toEqual(['missing_in'])
+  })
+
+  it('keeps an unscheduled clock-out without clock-in as 계획 외 출근 only', () => {
+    const result = classifyRecordsShift({
+      slot: 'closed',
+      workDate: DAY,
+      todayYmd: '2026-12-16',
+      nowIso: chicagoLocalToIso('2026-12-16', 8, 0, 0),
+      clockInIso: null,
+      clockOutIso: chicagoLocalToIso(DAY, 16, 0, 0),
+    })
+    expect(result).toEqual({
+      cell: 'extra',
+      issue: 'unscheduled',
+      issues: ['unscheduled'],
+    })
   })
 
   it('flags punches on an unassigned day as 계획 외 출근', () => {
@@ -76,7 +99,75 @@ describe('records classification', () => {
       clockInIso: chicagoLocalToIso(DAY, 18, 12, 0),
       clockOutIso: chicagoLocalToIso('2026-12-16', 6, 0, 0),
     })
-    expect(result).toEqual({ cell: 'extra', issue: 'unscheduled' })
+    expect(result).toEqual({
+      cell: 'extra',
+      issue: 'unscheduled',
+      issues: ['unscheduled'],
+    })
+  })
+
+  it('keeps an in-progress unscheduled clock-in as 계획 외 출근 only', () => {
+    const result = classifyRecordsShift({
+      slot: 'off',
+      workDate: DAY,
+      todayYmd: DAY,
+      nowIso: duringDay,
+      clockInIso: chicagoLocalToIso(DAY, 8, 6, 0),
+      clockOutIso: null,
+    })
+    expect(result).toEqual({
+      cell: 'extra',
+      issue: 'unscheduled',
+      issues: ['unscheduled'],
+    })
+  })
+
+  it('keeps an evening unscheduled clock-in open until the night window ends', () => {
+    const result = classifyRecordsShift({
+      slot: 'off',
+      workDate: DAY,
+      todayYmd: '2026-12-16',
+      nowIso: chicagoLocalToIso('2026-12-16', 6, 30, 0),
+      clockInIso: chicagoLocalToIso(DAY, 18, 0, 0),
+      clockOutIso: null,
+    })
+    expect(result.issues).toEqual(['unscheduled'])
+  })
+
+  it('flags unscheduled clock-in without clock-out as both problems after the window', () => {
+    const daytime = classifyRecordsShift({
+      slot: 'off',
+      workDate: DAY,
+      todayYmd: '2026-12-16',
+      nowIso: chicagoLocalToIso('2026-12-16', 8, 0, 0),
+      clockInIso: chicagoLocalToIso(DAY, 8, 6, 0),
+      clockOutIso: null,
+    })
+    expect(daytime).toEqual({
+      cell: 'extra',
+      issue: 'unscheduled',
+      issues: ['unscheduled', 'missing_out'],
+    })
+
+    const evening = classifyRecordsShift({
+      slot: null,
+      workDate: DAY,
+      todayYmd: '2026-12-16',
+      nowIso: chicagoLocalToIso('2026-12-16', 8, 0, 0),
+      clockInIso: chicagoLocalToIso(DAY, 18, 0, 0),
+      clockOutIso: null,
+    })
+    expect(evening.issues).toEqual(['unscheduled', 'missing_out'])
+    expect(evening.issue).toBe('unscheduled')
+  })
+
+  it('defaults an evening unscheduled missing clock-out to next morning', () => {
+    const row = {
+      workDate: DAY,
+      slot: 'off',
+      clockInIso: chicagoLocalToIso(DAY, 18, 0, 0),
+    } as RecordsRow
+    expect(defaultCorrectionLocal(row, 'out')).toBe('2026-12-16T06:00')
   })
 
   it('marks a short closed pair as 조퇴 and a late full pair as 지각', () => {

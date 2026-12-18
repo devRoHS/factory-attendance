@@ -2102,12 +2102,12 @@ h3 {
 }
 
 .rec-table-inner {
-  min-width: 980px;
+  min-width: 1080px;
 }
 
 .rec-row {
   display: grid;
-  grid-template-columns: 0.8fr 0.9fr 1fr 1.1fr 0.7fr 0.7fr 1.1fr 1.2fr;
+  grid-template-columns: 0.8fr 0.9fr 1fr 1.1fr 0.7fr 0.7fr 1.6fr 1.1fr;
   gap: 12px;
   align-items: center;
   padding: 12px 20px;
@@ -2131,6 +2131,12 @@ h3 {
 .rec-missing {
   color: var(--warn-ink);
   font-weight: 700;
+}
+
+.rec-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .rec-pill {
