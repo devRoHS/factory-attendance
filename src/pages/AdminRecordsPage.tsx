@@ -10,6 +10,7 @@ import {
   issueLabel,
   loadRecordsMonth,
   monthCellLabel,
+  recordsActionBanner,
   rowHasIssue,
   rowNeedsPunchCorrection,
   saveMissingPunch,
@@ -121,6 +122,7 @@ export function AdminRecordsPage() {
   }, [data, view, crewId])
 
   const actionCount = data?.actionRows.length ?? 0
+  const actionBanner = data ? recordsActionBanner(data.month, actionCount) : null
 
   function openEdit(row: RecordsRow) {
     if (!rowNeedsPunchCorrection(row)) return
@@ -297,10 +299,9 @@ export function AdminRecordsPage() {
           </div>
         </div>
 
-        {view !== 'month' && actionCount > 0 && data && (
+        {view !== 'month' && actionBanner && (
           <div className="rec-banner" role="status">
-            {data.month}월 마감 전에 처리할 기록이 {actionCount}건 있습니다. 처리하기 전에는
-            정산에서 결원으로 계산될 수 있습니다.
+            {actionBanner}
           </div>
         )}
 

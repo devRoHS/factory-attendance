@@ -99,11 +99,13 @@ type MembershipSpan = {
   full_name: string
 }
 
-type PunchPair = {
+export type SettlementPunchPair = {
   clockInIso: string
   clockOutIso: string | null
   hours: number | null
 }
+
+type PunchPair = SettlementPunchPair
 
 function embedOne<T>(value: T | T[] | null | undefined): T | null {
   if (!value) return null
@@ -150,13 +152,26 @@ function pairEmployeeEvents(
 }
 
 /**
+ * Settlement 실출근 is evaluated only for a crew's scheduled 주간/야간 slot
+ * on an open factory date. 휴일, 공장휴무, and 배정 없음 punches (계획 외 출근)
+ * are not scored on that crew shift.
+ */
+export function settlementEvaluatesCrewSlot(
+  slot: ShiftSlot | null,
+  factoryClosed: boolean,
+): slot is 'day' | 'night' {
+  if (factoryClosed) return false
+  return slot === 'day' || slot === 'night'
+}
+
+/**
  * Classify a rostered member for one scheduled day/night shift.
  * - present: clock-in inside the padded shift window, and not early leave
  * - earlyLeave: clock-in in window + closed pair under SETTLEMENT_MIN_PRESENT_HOURS
  * - absent: no clock-in in the shift window
  */
-function classifyMemberForShift(
-  pairs: PunchPair[],
+export function classifyMemberForShift(
+  pairs: SettlementPunchPair[],
   window: { startIso: string; endIso: string },
 ): 'present' | 'earlyLeave' | 'absent' {
   const inWindow = pairs.filter(
@@ -326,8 +341,7 @@ export async function buildMonthlySettlement(
 
   const working = asgRes.data.filter(
     (a): a is typeof a & { slot: 'day' | 'night' } =>
-      (a.slot === 'day' || a.slot === 'night') &&
-      !factoryClosedDates.has(a.work_date),
+      settlementEvaluatesCrewSlot(a.slot, factoryClosedDates.has(a.work_date)),
   )
 
   const { data: memRaw, error: memError } = await supabase

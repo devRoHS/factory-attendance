@@ -279,11 +279,17 @@ Requires Phase 1 schema/RLS, seeded crews, employee `crew_memberships`, and some
 3. Hours summary includes **지각횟수** (late count): clock-in more than 10 minutes after the assigned shift start (Day 06:00 / Night 18:00 CT).
 4. **엑셀 다운로드** — branded `.xlsx` (HYUNDAI MOVEX logo, blue header row, Korean column titles, borders, zebra rows, frozen header). Sheets: **시간 요약** + **출퇴근 상세**. Open punches (in without out) show blank hours in the detail section.
 
+### 기록관리 (Master only)
+
+1. Open **기록관리** (`/admin/records`) as master. Admin is redirected away.
+2. **처리 필요** and the month-close banner count missing clock-in / clock-out rows only. **계획 외 출근** stays in the 문제 cell on 전체 기록, and it is not a row that must be processed.
+3. If the same row is also **퇴근 누락**, it stays in 처리 필요, keeps **수정**, and still shows **계획 외 출근** in 문제.
+
 ### 월정산 (vendor headcount settlement)
 
 1. Open **월정산** (`/admin/settlement`) as master or admin.
 2. Pick a CT calendar month. For each scheduled crew **주간/야간** shift that day, capacity is **4 people**.
-3. **실출근** = roster members with a clock-in in the shift window who are not 조퇴 (closed pair under 10 hours). **결원** = max(0, 4 − 실출근).
+3. **실출근** = roster members with a clock-in in the shift window who are not 조퇴 (closed pair under 10 hours). An open clock-in with no clock-out still counts as 실출근. **결원** = max(0, 4 − 실출근). **계획 외 출근** punches on 휴일 / 공장휴무 / 배정 없음 are not evaluated on a scheduled crew shift, so they are not counted as 결원 and they do not fill a vendor slot.
 4. Enter optional **1인일 단가** (contract rate; stored in this browser). **공제 산정** = 결원 인일 × 단가 when set.
 5. **Excel 다운로드** — branded `.xlsx` titled **HKTP2 CS 월간정산** (MOVEX logo, blue headers, borders, zebra rows; filename `HKTP2 CS 월간정산_YYYY-MM.xlsx`). Sheets: **월간정산 요약** + **결원 발생 교대**. Settlement workbooks omit timezone text. **월간정산 요약** includes the 조별 요약 table and, below it, the **직원별 근무일수** table (`직원` / `조` / `근무일수`). 결원 발생 교대 lists credited 출근자 names (`-` when none). 직원별 근무일수 counts the same credited person-day rule as 실출근 인일 for coded crew-roster employees, including those with zero days. Unassigned accounts with no roster crew are omitted. The on-screen 월정산 page still shows 직원별 근무일수 as its own table. **월 마감 · 확정** is a local browser flag only (no server lock / no migration).
 

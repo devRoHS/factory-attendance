@@ -4,8 +4,12 @@ import {
   classifyRecordsShift,
   crewJoLabel,
   defaultCorrectionLocal,
+  issueLabels,
   monthCellLabel,
   punchesInWindow,
+  recordsActionBanner,
+  rowNeedsPunchCorrection,
+  rowNeedsRecordsAction,
   selectShiftPunches,
   type RecordsRow,
 } from './records'
@@ -159,6 +163,34 @@ describe('records classification', () => {
     })
     expect(evening.issues).toEqual(['unscheduled', 'missing_out'])
     expect(evening.issue).toBe('unscheduled')
+    expect(issueLabels(evening.issues)).toBe('계획 외 출근 퇴근 누락')
+  })
+
+  it('does not treat 계획 외 출근 alone as a record that must be processed', () => {
+    expect(rowNeedsRecordsAction({ issues: ['unscheduled'] })).toBe(false)
+    expect(rowNeedsPunchCorrection({ issues: ['unscheduled'] })).toBe(false)
+    expect(issueLabels(['unscheduled'])).toBe('계획 외 출근')
+  })
+
+  it('keeps 계획 외 출근 with 퇴근 누락 as an action item for the missing out', () => {
+    const issues = ['unscheduled', 'missing_out'] as const
+    expect(rowNeedsRecordsAction({ issues: [...issues] })).toBe(true)
+    expect(rowNeedsPunchCorrection({ issues: [...issues] })).toBe(true)
+    expect(issueLabels([...issues])).toBe('계획 외 출근 퇴근 누락')
+  })
+
+  it('still requires action for scheduled missing punches', () => {
+    expect(rowNeedsRecordsAction({ issues: ['missing_out'] })).toBe(true)
+    expect(rowNeedsRecordsAction({ issues: ['missing_in'] })).toBe(true)
+  })
+
+  it('omits the vacancy claim that unprocessed 계획 외 출근 become 결원', () => {
+    const banner = recordsActionBanner(12, 3)
+    expect(banner).toContain('12월 마감 전에 처리할 기록이 3건 있습니다.')
+    expect(banner).toContain('배정된 근무에 출근 기록이 없으면 정산에서 결원으로 계산됩니다.')
+    expect(banner).toContain('출근만 있고 퇴근이 없으면 실출근으로 봅니다.')
+    expect(banner).not.toContain('처리하기 전에는 정산에서 결원으로 계산될 수 있습니다.')
+    expect(recordsActionBanner(12, 0)).toBeNull()
   })
 
   it('defaults an evening unscheduled missing clock-out to next morning', () => {
