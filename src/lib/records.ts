@@ -15,6 +15,7 @@ import { SETTLEMENT_MIN_PRESENT_HOURS } from './settlement'
 import {
   addDaysYmd,
   chicagoDayBoundsIso,
+  chicagoHourFromIso,
   chicagoLocalToIso,
   chicagoTodayYmd,
   endOfMonthYmd,
@@ -61,7 +62,9 @@ export interface RecordsRow {
   clockOutIso: string | null
   clockInHm: string | null
   clockOutHm: string | null
+  /** First/primary issue. Combined rows keep `unscheduled` here and list both in `issues`. */
   issue: RecordIssue | null
+  issues: RecordIssue[]
   issueLabel: string | null
   cell: MonthCellKind
   needsAction: boolean
@@ -161,6 +164,37 @@ export function issueLabel(issue: RecordIssue): string {
   if (issue === 'missing_out') return '퇴근 누락'
   if (issue === 'missing_in') return '출근 누락'
   return '계획 외 출근'
+}
+
+export function issueLabels(issues: RecordIssue[]): string | null {
+  if (issues.length === 0) return null
+  return issues.map(issueLabel).join(' ')
+}
+
+export function rowHasIssue(
+  row: { issues: RecordIssue[] },
+  issue: RecordIssue,
+): boolean {
+  return row.issues.includes(issue)
+}
+
+export function rowNeedsPunchCorrection(row: { issues: RecordIssue[] }): boolean {
+  return rowHasIssue(row, 'missing_in') || rowHasIssue(row, 'missing_out')
+}
+
+/**
+ * Off / closed / unassigned punch-matching window.
+ * Evening clock-in (>= 17:00) may close before 07:00 next morning.
+ * Daytime punches stay on the CT calendar day.
+ */
+export function unscheduledWindowEndIso(
+  workDate: string,
+  clockInIso: string | null,
+): string {
+  if (clockInIso && chicagoHourFromIso(clockInIso) >= 17) {
+    return chicagoLocalToIso(addDaysYmd(workDate, 1), 7, 0, 0)
+  }
+  return chicagoLocalToIso(addDaysYmd(workDate, 1), 0, 0, 0)
 }
 
 function eachYmd(fromYmd: string, toYmd: string): string[] {
@@ -265,43 +299,59 @@ export function classifyRecordsShift(opts: {
   nowIso: string
   clockInIso: string | null
   clockOutIso: string | null
-}): { cell: MonthCellKind; issue: RecordIssue | null } {
+}): { cell: MonthCellKind; issue: RecordIssue | null; issues: RecordIssue[] } {
   const working = opts.slot === 'day' || opts.slot === 'night'
   const hasPunch = Boolean(opts.clockInIso || opts.clockOutIso)
+  const result = (
+    cell: MonthCellKind,
+    issue: RecordIssue | null,
+    extraIssues: RecordIssue[] = [],
+  ): { cell: MonthCellKind; issue: RecordIssue | null; issues: RecordIssue[] } => ({
+    cell,
+    issue,
+    issues: issue ? [issue, ...extraIssues] : extraIssues,
+  })
 
   if (!working) {
-    if (hasPunch) return { cell: 'extra', issue: 'unscheduled' }
-    return { cell: 'empty', issue: null }
+    if (!hasPunch) return result('empty', null)
+    const missingOutAfterWindow =
+      Boolean(opts.clockInIso) &&
+      !opts.clockOutIso &&
+      opts.nowIso >= unscheduledWindowEndIso(opts.workDate, opts.clockInIso)
+    if (missingOutAfterWindow) {
+      return result('extra', 'unscheduled', ['missing_out'])
+    }
+    return result('extra', 'unscheduled')
   }
 
   const window = shiftWindowIso(opts.workDate, opts.slot!)
   const windowEnded = window ? opts.nowIso >= window.endIso : opts.workDate < opts.todayYmd
 
   if (!opts.clockInIso && !opts.clockOutIso) {
-    if (!windowEnded) return { cell: 'planned', issue: null }
-    return { cell: 'absent', issue: null }
+    if (!windowEnded) return result('planned', null)
+    return result('absent', null)
   }
 
   if (opts.clockInIso && !opts.clockOutIso) {
     if (!windowEnded) {
       const late = isLateClockIn(opts.clockInIso, opts.slot, opts.workDate)
-      return { cell: late ? 'late' : 'present', issue: null }
+      return result(late ? 'late' : 'present', null)
     }
-    return { cell: 'missing', issue: 'missing_out' }
+    return result('missing', 'missing_out')
   }
 
   if (!opts.clockInIso && opts.clockOutIso) {
-    return { cell: 'missing', issue: 'missing_in' }
+    return result('missing', 'missing_in')
   }
 
   const hours = hoursBetween(opts.clockInIso!, opts.clockOutIso!)
   if (hours < SETTLEMENT_MIN_PRESENT_HOURS) {
-    return { cell: 'early', issue: null }
+    return result('early', null)
   }
   if (isLateClockIn(opts.clockInIso!, opts.slot, opts.workDate)) {
-    return { cell: 'late', issue: null }
+    return result('late', null)
   }
-  return { cell: 'present', issue: null }
+  return result('present', null)
 }
 
 function plannedLabel(slot: ShiftSlot | null): string {
@@ -503,7 +553,7 @@ export async function loadRecordsMonth(
       })
 
       const includeRow =
-        classified.issue != null ||
+        classified.issues.length > 0 ||
         clockIn != null ||
         clockOut != null ||
         ((slot === 'day' || slot === 'night') && workDate <= asOfYmd)
@@ -524,9 +574,10 @@ export async function loadRecordsMonth(
         clockInHm: clockIn ? formatChicagoHm(clockIn.recorded_at) : null,
         clockOutHm: clockOut ? formatChicagoHm(clockOut.recorded_at) : null,
         issue: classified.issue,
-        issueLabel: classified.issue ? issueLabel(classified.issue) : null,
+        issues: classified.issues,
+        issueLabel: issueLabels(classified.issues),
         cell: classified.cell,
-        needsAction: classified.issue != null,
+        needsAction: classified.issues.length > 0,
       })
     }
   }
@@ -707,6 +758,9 @@ export function defaultCorrectionLocal(
     return `${row.workDate}T${hm}`
   }
   if (row.slot === 'night') return `${addDaysYmd(row.workDate, 1)}T06:00`
+  if (row.clockInIso && chicagoHourFromIso(row.clockInIso) >= 17) {
+    return `${addDaysYmd(row.workDate, 1)}T06:00`
+  }
   return `${row.workDate}T18:00`
 }
 
@@ -717,7 +771,7 @@ export async function saveMissingPunch(opts: {
   basis: string
   reason: string
 }): Promise<string | null> {
-  const eventType = opts.row.issue === 'missing_in' ? 'in' : 'out'
+  const eventType = rowHasIssue(opts.row, 'missing_in') ? 'in' : 'out'
   const note = `${opts.basis} · ${opts.reason.trim()}`
   const result = await recordDeskPunch({
     employeeId: opts.row.employeeId,
