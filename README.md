@@ -5,7 +5,7 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Stack:** React + Vite + TypeScript · Supabase Auth + Postgres · timezone `America/Chicago`  
 **Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
-**Roles:** `master` (full write) · `admin` (desk + schedule/crew edits; accounts and the QR tab stay Master) · `employee` · `kiosk`.  
+**Roles:** `master` (full write) · `admin` (desk + schedule/crew edits; accounts, 기록관리, and the QR tab stay Master) · `employee` · `kiosk`.  
 **Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master.  
 **Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** / **Sign out** clears the session.  
 **Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장** / **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
@@ -296,7 +296,7 @@ Employees never see these admin routes (ProtectedRoute + RLS).
 ### Admin week / month edit + 3-day rotation
 
 1. Ensure Phase 1 schema/RLS + seed (Crew A–D) are applied. **No new migration** for rotation — same `shift_assignments` table.
-2. Sign in as **master** or **admin** → **스케줄** (`/admin/schedule`) to edit and save.
+2. Sign in as **master** or **admin** → **근무표** (`/admin/schedule`) to edit and save.
 3. Toggle **주간** (Mon–Sun) or **월간** (full CT calendar month). Navigate with Prev / This / Next.
 4. Month view: toggle **조×날짜 표** (existing columns) or **달력(7일)** (Mon–Sun calendar weeks) to compare layouts.
 5. Optional — **3일 교대 패턴 적용**: pick **기준일** (day 1) and **시작 조쌍** (A·B first or C·D first), then **이 주간에 채우기** / **이 달에 채우기**.
@@ -420,8 +420,9 @@ Optional deep link for employees: `/app?token=<raw>` pre-fills the field and str
 | `/admin/history` | **master only** | History tab — raw punch audit (QR/manual) |
 | `/admin/export` | master **or admin** | 이력관리 — paired hours + Excel (.xlsx) |
 | `/admin/settlement` | master **or admin** | 월정산 — 4-person shift headcount / vacancy |
+| `/admin/records` | **master only** | 기록관리 — 처리 필요, 전체 기록, 월간 한눈에, 수정 이력. Admin is redirected to `/admin/live` |
 | `/admin/qr` | **master or kiosk** | QR tab + mint; admin is redirected to `/admin/live`; kiosk lands here only |
-| `/admin/schedule` | master **or admin** | Week/month (+ calendar layout) + clear / push / AB·CD fill; save = master or admin |
+| `/admin/schedule` | master **or admin** | 근무표 — week/month (+ calendar layout) + clear / push / AB·CD fill; save = master or admin |
 | `/admin/crews` | master **or admin** | Membership moves = master or admin |
 
 ### Auth session persistence
