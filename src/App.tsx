@@ -12,6 +12,7 @@ import { AdminLivePage } from './pages/AdminLivePage'
 import { AdminHistoryPage } from './pages/AdminHistoryPage'
 import { AdminExportPage } from './pages/AdminExportPage'
 import { AdminSettlementPage } from './pages/AdminSettlementPage'
+import { AdminRecordsPage } from './pages/AdminRecordsPage'
 import { AdminCrewsPage } from './pages/AdminCrewsPage'
 import { AdminEmployeesPage } from './pages/AdminEmployeesPage'
 import { QrKioskPage } from './pages/QrKioskPage'
@@ -104,6 +105,14 @@ export default function App() {
             element={
               <ProtectedRoute role={ADMIN_DESK_ROLES}>
                 <AdminSettlementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/records"
+            element={
+              <ProtectedRoute role={MASTER_ONLY}>
+                <AdminRecordsPage />
               </ProtectedRoute>
             }
           />

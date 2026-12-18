@@ -57,6 +57,11 @@ export function canAccessRawHistory(
   return role === 'master'
 }
 
+/** 기록관리 tab + `/admin/records` — Master only. */
+export function canAccessRecords(role: UserRole | null | undefined): boolean {
+  return role === 'master'
+}
+
 /** QR tab + `/admin/qr` — Master or kiosk. Admin must not see or open it. */
 export function canAccessQrKiosk(role: UserRole | null | undefined): boolean {
   return role === 'master' || role === 'kiosk'
