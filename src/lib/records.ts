@@ -183,6 +183,25 @@ export function rowNeedsPunchCorrection(row: { issues: RecordIssue[] }): boolean
 }
 
 /**
+ * 처리 필요 / month-close banner. 계획 외 출근 alone is a label, not work
+ * that must be processed. Missing clock-in or clock-out still needs action,
+ * including when the same row is also 계획 외 출근.
+ */
+export function rowNeedsRecordsAction(row: { issues: RecordIssue[] }): boolean {
+  return rowNeedsPunchCorrection(row)
+}
+
+/** Banner for rows that still need a missing punch filled before month close. */
+export function recordsActionBanner(month: number, actionCount: number): string | null {
+  if (actionCount <= 0) return null
+  return (
+    `${month}월 마감 전에 처리할 기록이 ${actionCount}건 있습니다. ` +
+    '배정된 근무에 출근 기록이 없으면 정산에서 결원으로 계산됩니다. ' +
+    '출근만 있고 퇴근이 없으면 실출근으로 봅니다.'
+  )
+}
+
+/**
  * Off / closed / unassigned punch-matching window.
  * Evening clock-in (>= 17:00) may close before 07:00 next morning.
  * Daytime punches stay on the CT calendar day.
@@ -577,7 +596,7 @@ export async function loadRecordsMonth(
         issues: classified.issues,
         issueLabel: issueLabels(classified.issues),
         cell: classified.cell,
-        needsAction: classified.issues.length > 0,
+        needsAction: rowNeedsRecordsAction({ issues: classified.issues }),
       })
     }
   }
