@@ -1,6 +1,7 @@
 import type ExcelJS from 'exceljs'
 import type { HoursPairRow, HoursSummaryRow } from './attendance'
 import { formatChicagoDateTime } from './time'
+import { attendanceMethodLabel } from './faceMatch'
 import logoUrl from '../assets/hyundai-movex-ci.png'
 
 /** HYUNDAI MOVEX wordmark blue from CI */
@@ -297,8 +298,8 @@ export async function buildAttendanceXlsx(opts: {
       p.hours == null ? '' : p.hours,
       p.siteIn ?? '',
       p.siteOut ?? '',
-      p.methodIn,
-      p.methodOut ?? '',
+      attendanceMethodLabel(p.methodIn),
+      p.methodOut ? attendanceMethodLabel(p.methodOut) : '',
       p.open ? '예' : '아니오',
     ]
     const aligns: Array<'left' | 'center' | 'right'> = [

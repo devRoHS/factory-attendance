@@ -965,6 +965,55 @@ select:focus {
   }
 }
 
+.face-kiosk-panel {
+  width: min(100%, 480px);
+  text-align: center;
+}
+
+.face-kiosk-title {
+  margin: 0 0 0.35rem;
+  font-weight: 700;
+}
+
+.face-kiosk-choice {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+  margin-top: 0.6rem;
+}
+
+.face-kiosk-choice .btn-primary,
+.face-kiosk-choice .btn-secondary {
+  min-width: 7.5rem;
+  min-height: 2.8rem;
+}
+
+.face-capture {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+}
+
+.face-video {
+  width: min(100%, 360px);
+  max-height: 42vh;
+  background: #111;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.face-capture-actions {
+  justify-content: center;
+}
+
+.kiosk-screen .kiosk-qr {
+  width: min(62vw, 46vh, 420px);
+}
+
+.kiosk-screen .face-kiosk-panel {
+  flex: 0 0 auto;
+}
+
 h3 {
   font-family: var(--font-display);
   font-weight: 700;

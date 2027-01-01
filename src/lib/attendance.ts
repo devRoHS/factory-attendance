@@ -15,6 +15,7 @@ import {
   formatChicagoDateTime,
   hoursBetween,
 } from './time'
+import { attendanceMethodLabel } from './faceMatch'
 import type {
   AttendanceEvent,
   AttendanceEventType,
@@ -896,8 +897,8 @@ export function buildAttendanceCsv(opts: {
         p.hours == null ? '' : p.hours,
         csvEscape(p.siteIn),
         csvEscape(p.siteOut),
-        p.methodIn,
-        p.methodOut ?? '',
+        attendanceMethodLabel(p.methodIn),
+        p.methodOut ? attendanceMethodLabel(p.methodOut) : '',
         p.open ? 'yes' : 'no',
       ].join(','),
     )

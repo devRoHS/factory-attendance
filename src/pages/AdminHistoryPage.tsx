@@ -7,6 +7,7 @@ import {
 } from '../lib/attendance'
 import { listActiveCrews } from '../lib/schedule'
 import { listActiveSites } from '../lib/clock'
+import { attendanceMethodLabel } from '../lib/faceMatch'
 import { addDaysYmd, chicagoTodayYmd, formatChicagoDateTime } from '../lib/time'
 import { type Crew, type Site } from '../types/database'
 
@@ -184,7 +185,7 @@ export function AdminHistoryPage() {
                     <td>{row.employee_name}</td>
                     <td>{row.crew_name ?? <span className="muted">—</span>}</td>
                     <td>{row.site_name ?? <span className="muted">—</span>}</td>
-                    <td>{row.method === 'qr' ? 'QR' : '수동'}</td>
+                    <td>{attendanceMethodLabel(row.method)}</td>
                   </tr>
                 ))}
               </tbody>

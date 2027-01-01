@@ -11,6 +11,8 @@ import {
   type StaffDirectoryRow,
 } from '../lib/employees'
 import { canAccessAccounts } from '../lib/roles'
+import { listFaceEnrollment } from '../lib/face'
+import { FaceEnrollPanel } from '../components/FaceEnrollPanel'
 import { APP_TIMEZONE, type ProfileLocale } from '../types/database'
 
 function directoryRoleLabel(role: string): string {
@@ -43,13 +45,16 @@ export function AdminEmployeesPage() {
   const [role, setRole] = useState<ProvisionableRole>('employee')
   const [locale, setLocale] = useState<ProfileLocale>('KR')
   const [crewId, setCrewId] = useState('')
+  const [enrolledAtById, setEnrolledAtById] = useState<Record<string, string>>({})
+  const [enrollTarget, setEnrollTarget] = useState<StaffDirectoryRow | null>(null)
 
   async function reload() {
     setLoading(true)
     setError(null)
-    const [dir, crewRes] = await Promise.all([
+    const [dir, crewRes, faceRes] = await Promise.all([
       listStaffDirectory(),
       listCrewOptions(),
+      listFaceEnrollment(),
     ])
     setLoading(false)
     if (dir.error) {
@@ -62,6 +67,14 @@ export function AdminEmployeesPage() {
       setError((prev) => prev ?? crewRes.error)
     } else {
       setCrews(crewRes.data)
+    }
+    if (faceRes.error) {
+      setError((prev) => prev ?? faceRes.error)
+      setEnrolledAtById({})
+    } else {
+      const next: Record<string, string> = {}
+      for (const row of faceRes.data) next[row.employee_id] = row.enrolled_at
+      setEnrolledAtById(next)
     }
   }
 
@@ -294,6 +307,18 @@ export function AdminEmployeesPage() {
         )}
       </section>
 
+      {enrollTarget && enrollTarget.role === 'employee' && (
+        <FaceEnrollPanel
+          employeeId={enrollTarget.id}
+          employeeName={enrollTarget.full_name}
+          enrolledAt={enrolledAtById[enrollTarget.id] ?? null}
+          onDone={() => {
+            void reload()
+          }}
+          onCancel={() => setEnrollTarget(null)}
+        />
+      )}
+
       <section className="panel panel-spaced">
         <div className="schedule-toolbar">
           <h2 style={{ margin: 0 }}>Staff directory</h2>
@@ -338,6 +363,7 @@ export function AdminEmployeesPage() {
                   <th>Locale</th>
                   <th>Crew</th>
                   <th>Active</th>
+                  <th>얼굴</th>
                 </tr>
               </thead>
               <tbody>
@@ -355,6 +381,19 @@ export function AdminEmployeesPage() {
                         : '—'}
                     </td>
                     <td>{row.is_active ? '예' : '아니오'}</td>
+                    <td>
+                      {row.role === 'employee' && row.is_active ? (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-compact"
+                          onClick={() => setEnrollTarget(row)}
+                        >
+                          {enrolledAtById[row.id] ? '재등록' : '등록'}
+                        </button>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

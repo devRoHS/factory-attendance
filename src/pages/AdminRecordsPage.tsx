@@ -18,6 +18,7 @@ import {
   type RecordsMonth,
   type RecordsRow,
 } from '../lib/records'
+import { attendanceMethodLabel } from '../lib/faceMatch'
 import {
   addMonthsYmd,
   chicagoDatetimeLocalToIso,
@@ -691,7 +692,7 @@ export function AdminRecordsPage() {
                   <span>{formatChicagoDateTime(row.recordedAt)}</span>
                   <span>{row.employeeName}</span>
                   <span>{row.eventType === 'in' ? '출근' : '퇴근'}</span>
-                  <span>{row.method === 'qr' ? 'QR' : '수동'}</span>
+                  <span>{attendanceMethodLabel(row.method)}</span>
                   <span>{row.note ?? '—'}</span>
                 </div>
               ))}
