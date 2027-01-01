@@ -76,7 +76,7 @@ begin
   select
     p.id,
     p.full_name,
-    coalesce(u.email, '') as email,
+    coalesce(u.email, '')::text as email,
     p.role,
     p.is_active,
     p.locale,

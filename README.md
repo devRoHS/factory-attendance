@@ -73,9 +73,10 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20251216000014_factory_closed_clock_block.sql` ← block clock-in on factory-closed CT dates
    - `supabase/migrations/20270101000015_attendance_method_face.sql` ← add `face` to `attendance_method` (**run alone, then continue**)
    - `supabase/migrations/20270101000016_kiosk_face_attendance.sql` ← face embeddings + `clock_with_face` (after 15 has committed)
+   - `supabase/migrations/20270101000017_list_staff_directory_email_text.sql` ← cast directory email to `text` so 계정 can list staff and show 얼굴 등록
 3. Then run `supabase/seed.sql` (creates HK TP2 site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (run `20251216000013` then `20251216000014` for 공장휴무; run `20270101000015` then `20270101000016` for kiosk face attendance). Existing schedule write policy already lets Admin save the new slot; those files add the enum value and the clock-in block. No new RLS policy is required. Face SQL must be applied in the Dashboard — Pages deploy does not run migrations.
+If earlier phases were already applied, paste only the new files you have not run yet (run `20251216000013` then `20251216000014` for 공장휴무; run `20270101000015` then `20270101000016` for kiosk face attendance; run `20270101000017` if 계정 shows `structure of query does not match function result type`). Existing schedule write policy already lets Admin save the new slot; those files add the enum value and the clock-in block. No new RLS policy is required. Face SQL must be applied in the Dashboard — Pages deploy does not run migrations.
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -390,7 +391,7 @@ Browsers differ; try in order:
 
 ### Face enrollment + kiosk camera punch
 
-Requires migrations `20270101000015` then `20270101000016`. HTTPS (Pages or localhost) is required for the camera.
+Requires migrations `20270101000015` then `20270101000016`, and `20270101000017` if the staff directory fails with a query-structure error. HTTPS (Pages or localhost) is required for the camera.
 
 1. Sign in as **master** → **계정** (`/admin/employees`).
 2. On an active **직원** row, tap **등록**. Allow the camera, look straight at it, then **얼굴 등록**. Only the embedding is stored.
