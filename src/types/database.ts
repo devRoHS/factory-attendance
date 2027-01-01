@@ -1,7 +1,7 @@
 export type UserRole = 'employee' | 'admin' | 'master' | 'kiosk'
 export type ShiftSlot = 'day' | 'night' | 'off' | 'closed'
 export type AttendanceEventType = 'in' | 'out'
-export type AttendanceMethod = 'qr' | 'manual'
+export type AttendanceMethod = 'qr' | 'manual' | 'face'
 /** UI / nationality locale stored on profiles. Default KR for legacy rows. */
 export type ProfileLocale = 'KR' | 'EN'
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AppShell } from '../components/AppShell'
 import { BrandMark } from '../components/BrandMark'
 import { AdminShell } from '../components/AdminShell'
+import { FaceKioskPanel } from '../components/FaceKioskPanel'
 import { useAuth } from '../contexts/AuthContext'
 import { listActiveSites, mintQrToken } from '../lib/clock'
 import {
@@ -324,6 +325,13 @@ export function QrKioskPage() {
           )}
         </div>
 
+        {siteId && (
+          <FaceKioskPanel
+            siteId={siteId}
+            siteName={minted?.site_name ?? sites.find((s) => s.id === siteId)?.name ?? '현장'}
+          />
+        )}
+
         <footer className="kiosk-controls">
           <button
             type="button"
@@ -467,6 +475,15 @@ export function QrKioskPage() {
           </div>
         )}
       </section>
+
+      {siteId && canMint && (
+        <section className="panel panel-spaced">
+          <FaceKioskPanel
+            siteId={siteId}
+            siteName={sites.find((s) => s.id === siteId)?.name ?? '현장'}
+          />
+        </section>
+      )}
     </>
   )
 
