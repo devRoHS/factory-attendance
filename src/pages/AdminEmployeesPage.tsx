@@ -37,6 +37,7 @@ export function AdminEmployeesPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [directoryFailed, setDirectoryFailed] = useState(false)
   const [created, setCreated] = useState<CreateAccountResult | null>(null)
 
   const [fullName, setFullName] = useState('')
@@ -51,6 +52,7 @@ export function AdminEmployeesPage() {
   async function reload() {
     setLoading(true)
     setError(null)
+    setDirectoryFailed(false)
     const [dir, crewRes, faceRes] = await Promise.all([
       listStaffDirectory(),
       listCrewOptions(),
@@ -59,6 +61,7 @@ export function AdminEmployeesPage() {
     setLoading(false)
     if (dir.error) {
       setError(dir.error)
+      setDirectoryFailed(true)
       setRows([])
     } else {
       setRows(dir.data)
@@ -346,7 +349,13 @@ export function AdminEmployeesPage() {
         </p>
 
         {loading && <p className="muted">Loading directory…</p>}
-        {!loading && rows.length === 0 && (
+        {!loading && directoryFailed && (
+          <p className="banner banner-warn">
+            Staff directory failed to load. 얼굴 등록 appears after the list
+            loads. Fix the error above, then tap Refresh.
+          </p>
+        )}
+        {!loading && !directoryFailed && rows.length === 0 && (
           <p className="banner banner-warn">
             No staff profiles yet. Deploy the Edge Function, apply the locale
             migration, then create accounts here.
