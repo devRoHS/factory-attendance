@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   kioskFaceError,
   kioskLangFromLocale,
+  kioskPunchButtonLabel,
   kioskPunchLabel,
   kioskScreenShouldDim,
   kioskText,
@@ -25,6 +26,20 @@ describe('kioskPunchLabel', () => {
   it('keeps Korean punch results for KR employees', () => {
     expect(kioskPunchLabel('KR', 'in')).toBe('출근 완료')
     expect(kioskPunchLabel('KR', 'out')).toBe('퇴근 완료')
+  })
+})
+
+describe('kioskPunchButtonLabel', () => {
+  it('shows Korean buttons for KR employees and Spanish for EN employees', () => {
+    expect(kioskPunchButtonLabel('KR', 'in')).toBe('출근')
+    expect(kioskPunchButtonLabel('KR', 'out')).toBe('퇴근')
+    expect(kioskPunchButtonLabel('ES', 'in')).toBe('Entrada')
+    expect(kioskPunchButtonLabel('ES', 'out')).toBe('Salida')
+  })
+
+  it('keeps unknown-person buttons bilingual', () => {
+    expect(kioskPunchButtonLabel(null, 'in')).toBe('출근 · Entrada')
+    expect(kioskPunchButtonLabel(null, 'out')).toBe('퇴근 · Salida')
   })
 })
 
@@ -67,6 +82,27 @@ describe('kioskFaceError', () => {
     const camera = kioskFaceError('NotAllowedError: Permission denied', null)
     expect(camera).toContain('카메라 권한')
     expect(camera).toContain('permiso de cámara')
+  })
+
+  it('asks for the confirm-punch SQL when identify_face is missing', () => {
+    const missing = kioskFaceError(
+      'Could not find the function public.identify_face(p_embedding) in the schema cache',
+      null,
+    )
+    expect(missing).toContain('얼굴 출퇴근 SQL이 아직 적용되지 않았습니다')
+    expect(missing).toContain('SQL de asistencia facial')
+  })
+})
+
+describe('kiosk confirm copy', () => {
+  it('keeps the waiting prompt bilingual and the choose prompt localized', () => {
+    const waiting = kioskText('lookThenChoose', null)
+    expect(waiting).toContain('출근과 퇴근 버튼')
+    expect(waiting).toContain('Entrada y Salida')
+    expect(kioskText('choosePunch', 'KR')).toContain('출근 또는 퇴근')
+    expect(kioskText('choosePunch', 'ES')).toContain('Pulse Entrada o Salida')
+    expect(kioskPunchButtonLabel(null, 'in')).toContain('출근')
+    expect(kioskPunchButtonLabel(null, 'out')).toContain('퇴근')
   })
 })
 

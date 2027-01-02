@@ -1001,8 +1001,9 @@ select:focus {
 
 .face-kiosk-choice .btn-primary,
 .face-kiosk-choice .btn-secondary {
-  min-width: 7.5rem;
-  min-height: 2.8rem;
+  min-width: 8.5rem;
+  min-height: 3.2rem;
+  font-size: 1.15rem;
 }
 
 .face-kiosk-site {

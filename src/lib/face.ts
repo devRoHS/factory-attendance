@@ -37,10 +37,60 @@ function faceRpcErrorMessage(error: { message: string }): string {
   if (/inactive/i.test(msg)) return '비활성 계정은 얼굴을 등록할 수 없습니다.'
   if (/employee not found/i.test(msg)) return '직원을 찾을 수 없습니다.'
   if (/employee required/i.test(msg)) return '직원을 선택하세요.'
-  if (/event_type required/i.test(msg)) {
-    return '얼굴 자동 출퇴근 SQL이 아직 적용되지 않았습니다. QR로 출퇴근하세요.'
+  if (/event_type required/i.test(msg) || /identify_face/i.test(msg)) {
+    return '얼굴 출퇴근 SQL이 아직 적용되지 않았습니다. QR로 출퇴근하세요.'
   }
   return msg
+}
+
+export interface FaceIdentifyResult {
+  employee_id: string
+  full_name: string
+  /** Matched employee locale. EN kiosk copy is Spanish; missing values stay KR. */
+  locale?: ProfileLocale
+}
+
+export async function identifyFace(
+  embedding: number[],
+): Promise<{
+  data: FaceIdentifyResult | null
+  error: string | null
+  locale: ProfileLocale | null
+}> {
+  const parsed = parseFaceEmbedding(embedding)
+  if (!parsed) {
+    return {
+      data: null,
+      error: kioskFaceError('invalid face embedding', null),
+      locale: null,
+    }
+  }
+
+  const { data, error } = await supabase.rpc('identify_face', {
+    p_embedding: parsed,
+  })
+  if (error) {
+    const locale = localeFromFaceErrorDetail(error.details)
+    return {
+      data: null,
+      error: kioskFaceError(error.message || 'Request failed', locale),
+      locale,
+    }
+  }
+  const row = data as FaceIdentifyResult | null
+  const locale = row?.locale ? normalizeLocale(row.locale) : null
+  if (!row?.employee_id) {
+    return {
+      data: null,
+      error: kioskFaceError('face not recognized', locale),
+      locale,
+    }
+  }
+  return {
+    data: { ...row, locale: locale ?? undefined },
+    error: null,
+    locale,
+  }
 }
 
 export async function listFaceEnrollment(): Promise<{
@@ -85,7 +135,8 @@ export async function clearFaceTemplate(
 export async function clockWithFace(
   embedding: number[],
   siteId: string,
-  eventType: AttendanceEventType | null = null,
+  eventType: AttendanceEventType,
+  localeHint: ProfileLocale | null = null,
 ): Promise<{
   data: FaceClockResult | null
   error: string | null
@@ -95,21 +146,22 @@ export async function clockWithFace(
   if (!parsed) {
     return {
       data: null,
-      error: kioskFaceError('invalid face embedding', null),
-      locale: null,
+      error: kioskFaceError('invalid face embedding', localeHint),
+      locale: localeHint,
     }
   }
 
-  // Auto mode lets the server choose in/out. Factory-closed still blocks `in`
-  // via the attendance_events trigger; clock-out stays allowed.
+  // Factory-closed still blocks `in` on the client and in SQL. Clock-out stays allowed.
   if (eventType === 'in') {
     const closed = await isFactoryClosedOnDate(chicagoTodayYmd())
-    if (closed.error) return { data: null, error: closed.error, locale: null }
+    if (closed.error) {
+      return { data: null, error: closed.error, locale: localeHint }
+    }
     if (closed.closed) {
       return {
         data: null,
-        error: kioskFaceError('factory closed', null),
-        locale: null,
+        error: kioskFaceError('factory closed', localeHint),
+        locale: localeHint,
       }
     }
   }
