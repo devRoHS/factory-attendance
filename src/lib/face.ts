@@ -2,10 +2,21 @@ import { supabase } from './supabase'
 import { isFactoryClosedOnDate } from './schedule'
 import { chicagoTodayYmd } from './time'
 import { parseFaceEmbedding } from './faceMatch'
-import type { AttendanceEventType, ClockResult } from '../types/database'
+import {
+  kioskFaceError,
+  localeFromFaceErrorDetail,
+} from './kioskCopy'
+import { normalizeLocale } from './i18n'
+import type {
+  AttendanceEventType,
+  ClockResult,
+  ProfileLocale,
+} from '../types/database'
 
 export interface FaceClockResult extends ClockResult {
   full_name: string
+  /** Matched employee locale. EN kiosk copy is Spanish; missing values stay KR. */
+  locale?: ProfileLocale
 }
 
 export interface FaceEnrollmentRow {
@@ -75,17 +86,31 @@ export async function clockWithFace(
   embedding: number[],
   siteId: string,
   eventType: AttendanceEventType | null = null,
-): Promise<{ data: FaceClockResult | null; error: string | null }> {
+): Promise<{
+  data: FaceClockResult | null
+  error: string | null
+  locale: ProfileLocale | null
+}> {
   const parsed = parseFaceEmbedding(embedding)
-  if (!parsed) return { data: null, error: '얼굴 정보를 읽지 못했습니다. 다시 촬영하세요.' }
+  if (!parsed) {
+    return {
+      data: null,
+      error: kioskFaceError('invalid face embedding', null),
+      locale: null,
+    }
+  }
 
   // Auto mode lets the server choose in/out. Factory-closed still blocks `in`
   // via the attendance_events trigger; clock-out stays allowed.
   if (eventType === 'in') {
     const closed = await isFactoryClosedOnDate(chicagoTodayYmd())
-    if (closed.error) return { data: null, error: closed.error }
+    if (closed.error) return { data: null, error: closed.error, locale: null }
     if (closed.closed) {
-      return { data: null, error: '공장이 휴무인 날에는 출근할 수 없습니다.' }
+      return {
+        data: null,
+        error: kioskFaceError('factory closed', null),
+        locale: null,
+      }
     }
   }
 
@@ -94,6 +119,19 @@ export async function clockWithFace(
     p_event_type: eventType,
     p_site_id: siteId,
   })
-  if (error) return { data: null, error: faceRpcErrorMessage(error) }
-  return { data: data as FaceClockResult, error: null }
+  if (error) {
+    const locale = localeFromFaceErrorDetail(error.details)
+    return {
+      data: null,
+      error: kioskFaceError(error.message || 'Request failed', locale),
+      locale,
+    }
+  }
+  const row = data as FaceClockResult
+  const locale = row?.locale ? normalizeLocale(row.locale) : null
+  return {
+    data: row ? { ...row, locale: locale ?? undefined } : null,
+    error: null,
+    locale,
+  }
 }

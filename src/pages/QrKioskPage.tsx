@@ -11,6 +11,7 @@ import {
   rotationLeadMs,
 } from '../lib/qr'
 import { qrFallbackMayRun } from '../lib/facePunch'
+import { kioskScreenShouldDim } from '../lib/kioskCopy'
 import { canWriteAdmin, isKioskRole, roleLabelKo } from '../lib/roles'
 import { formatChicagoDateTime, formatChicagoTime } from '../lib/time'
 import {
@@ -51,6 +52,14 @@ export function QrKioskPage() {
   const [isFullscreen, setIsFullscreen] = useState(false)
   /** QR display, start, and test mint stay off until this is opened. */
   const [qrFallbackOpen, setQrFallbackOpen] = useState(false)
+  const [facePresent, setFacePresent] = useState(false)
+  const [faceBusy, setFaceBusy] = useState(false)
+  const [faceResult, setFaceResult] = useState(false)
+  const kioskDimmed = kioskScreenShouldDim({
+    facePresent,
+    busy: faceBusy,
+    showingResult: faceResult,
+  })
 
   const rotateTimerRef = useRef<number | null>(null)
   const tickTimerRef = useRef<number | null>(null)
@@ -397,6 +406,9 @@ export function QrKioskPage() {
           <FaceKioskPanel
             siteId={siteId}
             siteName={sites.find((s) => s.id === siteId)?.name ?? '현장'}
+            onFacePresent={setFacePresent}
+            onBusyChange={setFaceBusy}
+            onResultChange={setFaceResult}
           />
         </section>
       )}
@@ -536,13 +548,23 @@ export function QrKioskPage() {
     </>
   )
 
+  const dimLayer = kioskDimmed ? (
+    <div className="kiosk-idle-dim" aria-hidden="true" />
+  ) : null
+
   if (kioskOnly) {
     return (
       <AppShell title="출퇴근 키오스크" roleLabel={roleLabelKo('kiosk')}>
+        {dimLayer}
         {setup}
       </AppShell>
     )
   }
 
-  return <AdminShell>{setup}</AdminShell>
+  return (
+    <AdminShell>
+      {dimLayer}
+      {setup}
+    </AdminShell>
+  )
 }

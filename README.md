@@ -6,7 +6,7 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
 **Roles:** `master` (full write) · `admin` (desk + schedule/crew edits; accounts, 기록관리, and the QR tab stay Master) · `employee` · `kiosk`.  
-**Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master. Default kiosk mode is **face recognition**: a confident match records clock-in or clock-out with no extra confirm tap, then the screen is ready for the next person. QR display, QR start, and **발급 / 회전 (테스트)** stay inactive until **QR 출퇴근** is pressed; QR + employee login stays the fallback.  
+**Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master. Default kiosk mode is **face recognition**: a confident match records clock-in or clock-out with no extra confirm tap, then the screen is ready for the next person. Idle kiosk copy stays Korean + Spanish. After a match, **KR** employees see Korean and **EN** employees see Spanish. The screen dims while idle and brightens when a face is detected; the camera and recognition keep running. QR display, QR start, and **발급 / 회전 (테스트)** stay inactive until **QR 출퇴근** is pressed; QR + employee login stays the fallback.  
 **Face data:** 128-d embeddings only in `face_templates`. No punch photos. Kiosk and employees cannot read templates.
 **Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** / **Sign out** clears the session.  
 **Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장** / **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
@@ -75,9 +75,10 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20270101000016_kiosk_face_attendance.sql` ← face embeddings + `clock_with_face` (after 15 has committed)
    - `supabase/migrations/20270101000017_list_staff_directory_email_text.sql` ← cast directory email to `text` so 계정 can list staff and show 얼굴 등록
    - `supabase/migrations/20270101000018_kiosk_face_auto_punch.sql` ← face kiosk auto in/out when `event_type` is omitted (if an earlier run failed with `42P13`, paste this corrected file again)
+   - `supabase/migrations/20270101000019_clock_with_face_locale.sql` ← return matched employee locale so EN kiosk results can show Spanish
 3. Then run `supabase/seed.sql` (creates HK TP2 site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (run `20251216000013` then `20251216000014` for 공장휴무; run `20270101000015` then `20270101000016` for kiosk face attendance; run `20270101000017` if 계정 shows `structure of query does not match function result type`; run `20270101000018` before using hands-free face punch). If `20270101000018` failed with `input parameters after one with a default value must also have defaults`, that run applied nothing; paste the corrected `20270101000018` file again. Existing schedule write policy already lets Admin save the new slot; those files add the enum value and the clock-in block. No new RLS policy is required. Face SQL must be applied in the Dashboard — Pages deploy does not run migrations.
+If earlier phases were already applied, paste only the new files you have not run yet (run `20251216000013` then `20251216000014` for 공장휴무; run `20270101000015` then `20270101000016` for kiosk face attendance; run `20270101000017` if 계정 shows `structure of query does not match function result type`; run `20270101000018` before using hands-free face punch; run `20270101000019` before EN employees should see Spanish kiosk results). If `20270101000018` failed with `input parameters after one with a default value must also have defaults`, that run applied nothing; paste the corrected `20270101000018` file again. Existing schedule write policy already lets Admin save the new slot; those files add the enum value and the clock-in block. No new RLS policy is required. Face SQL must be applied in the Dashboard — Pages deploy does not run migrations.
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -392,7 +393,7 @@ Browsers differ; try in order:
 
 ### Face enrollment + kiosk camera punch
 
-Requires migrations `20270101000015` then `20270101000016`, `20270101000017` if the staff directory fails with a query-structure error, and `20270101000018` for hands-free auto in/out. HTTPS (Pages or localhost) is required for the camera. **The owner must run `20270101000018` in the SQL Editor** — Pages deploy does not apply it. Until that SQL is applied, face punch reports that auto attendance SQL is missing; QR still works.
+Requires migrations `20270101000015` then `20270101000016`, `20270101000017` if the staff directory fails with a query-structure error, `20270101000018` for hands-free auto in/out, and `20270101000019` so a matched EN employee sees Spanish kiosk results. HTTPS (Pages or localhost) is required for the camera. **The owner must run `20270101000018` and `20270101000019` in the SQL Editor** — Pages deploy does not apply them. Until `20270101000018` is applied, face punch reports that auto attendance SQL is missing; QR still works. Until `20270101000019` is applied, a match still records, but the kiosk cannot read the employee locale and keeps unmatched copy bilingual / Korean.
 
 1. Sign in as **master** → **계정** (`/admin/employees`).
 2. On an active **직원** row, tap **등록**. Allow the camera, look straight at it, then **얼굴 등록**. Only the embedding is stored.
@@ -489,7 +490,7 @@ The idle timer is an **app idle timer**, separate from Supabase JWT expiry. If J
 | `clock_with_qr(raw_token, event_type)` | active employee/admin/master (not kiosk) | Hash-compare valid token; insert `attendance_events` (`method=qr`) |
 | `enroll_face_template(employee_id, embedding)` | **master** | Store/replace employee embedding; no photo |
 | `list_face_enrollment()` | **master** | Enrollment timestamps only (no embeddings) |
-| `clock_with_face(embedding, event_type, site_id)` | **master** or kiosk | Match enrolled employee; insert `method=face`. Null `event_type` auto-selects in/out. Kiosk still cannot punch as itself |
+| `clock_with_face(embedding, event_type, site_id)` | **master** or kiosk | Match enrolled employee; insert `method=face`. Null `event_type` auto-selects in/out. Returns matched `locale`. Kiosk still cannot punch as itself |
 
 Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
