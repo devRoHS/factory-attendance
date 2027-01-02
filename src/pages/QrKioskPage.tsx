@@ -27,6 +27,7 @@ type WakeLockSentinelLike = {
 
 /**
  * Entrance kiosk: face recognition is the default punch path.
+ * A match shows 출근 / 퇴근; the employee presses one to record.
  * Rotating QR stays a fallback and does not mint until the operator opens it
  * and presses start or test mint.
  */

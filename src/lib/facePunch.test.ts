@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  FACE_KIOSK_CONFIRM_MS,
   FACE_OPEN_SHIFT_MS,
   nextFaceEventType,
   qrFallbackMayRun,
@@ -49,5 +50,11 @@ describe('qrFallbackMayRun', () => {
   it('keeps QR mint and display inactive until the fallback is opened', () => {
     expect(qrFallbackMayRun(false)).toBe(false)
     expect(qrFallbackMayRun(true)).toBe(true)
+  })
+})
+
+describe('FACE_KIOSK_CONFIRM_MS', () => {
+  it('returns to the camera after 5 seconds with no punch button', () => {
+    expect(FACE_KIOSK_CONFIRM_MS).toBe(5000)
   })
 })

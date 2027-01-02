@@ -29,10 +29,32 @@ export function kioskPunchLabel(
   return eventType === 'in' ? '출근 완료' : '퇴근 완료'
 }
 
+/** Kiosk 출근 / 퇴근 button. Unknown locale stays bilingual. */
+export function kioskPunchButtonLabel(
+  lang: KioskLang | null,
+  eventType: AttendanceEventType,
+): string {
+  if (lang === 'ES') return eventType === 'in' ? 'Entrada' : 'Salida'
+  if (lang === 'KR') return eventType === 'in' ? '출근' : '퇴근'
+  return eventType === 'in' ? '출근 · Entrada' : '퇴근 · Salida'
+}
+
 const copy = {
   waiting: {
     KR: '다음 사람을 기다리는 중…',
     ES: 'Esperando a la siguiente persona…',
+  },
+  lookThenChoose: {
+    KR: '등록된 직원이 카메라를 보면 출근과 퇴근 버튼이 나타납니다. 버튼을 눌러 기록합니다. 사진은 저장하지 않습니다.',
+    ES: 'Cuando un empleado registrado mira a la cámara, aparecen Entrada y Salida. Pulse un botón para registrar. No se guardan fotos.',
+  },
+  choosePunch: {
+    KR: '출근 또는 퇴근을 누르세요. 5초 안에 누르지 않으면 카메라로 돌아갑니다.',
+    ES: 'Pulse Entrada o Salida. Si no pulsa en 5 segundos, vuelve la cámara.',
+  },
+  confirmSeconds: {
+    KR: '남은 시간',
+    ES: 'Tiempo restante',
   },
   checking: { KR: '확인 중…', ES: 'Comprobando…' },
   alignFace: {
@@ -94,8 +116,8 @@ const copy = {
     ES: 'El sitio no existe o está inactivo.',
   },
   sqlMissing: {
-    KR: '얼굴 자동 출퇴근 SQL이 아직 적용되지 않았습니다. QR로 출퇴근하세요.',
-    ES: 'Aún no está aplicado el SQL de asistencia facial automática. Use el QR.',
+    KR: '얼굴 출퇴근 SQL이 아직 적용되지 않았습니다. QR로 출퇴근하세요.',
+    ES: 'Aún no está aplicado el SQL de asistencia facial. Use el QR.',
   },
 } as const
 
@@ -110,12 +132,20 @@ export function kioskText(
   return `${copy[key].KR}\n${copy[key].ES}`
 }
 
-/** Map a clock_with_face / camera error to kiosk copy. Unknown locale stays bilingual. */
+/** Map an identify_face / clock_with_face / camera error to kiosk copy. Unknown locale stays bilingual. */
 export function kioskFaceError(
   raw: string,
   locale: ProfileLocale | null,
 ): string {
   const lang = locale ? kioskLangFromLocale(locale) : null
+  if (
+    /identify_face/i.test(raw) ||
+    /could not find the function/i.test(raw) ||
+    /event_type required/i.test(raw) ||
+    /출퇴근 SQL/.test(raw)
+  ) {
+    return kioskText('sqlMissing', lang)
+  }
   if (/face not recognized/i.test(raw) || /등록된 얼굴과 일치하지 않습니다/.test(raw)) {
     return kioskText('notRecognized', lang)
   }
@@ -136,9 +166,6 @@ export function kioskFaceError(
   }
   if (/site not found/i.test(raw) || /현장이 없거나/.test(raw)) {
     return kioskText('siteMissing', lang)
-  }
-  if (/event_type required/i.test(raw) || /자동 출퇴근 SQL/.test(raw)) {
-    return kioskText('sqlMissing', lang)
   }
   if (/NotAllowed|Permission/i.test(raw) || /카메라 권한/.test(raw)) {
     return kioskText('cameraPermission', lang)
