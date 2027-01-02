@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CameraFacing } from '../lib/faceCamera'
+import {
+  FACE_KIOSK_CLEAR_FRAMES,
+  FACE_KIOSK_STABLE_FRAMES,
+} from '../lib/facePunch'
 
 interface FaceCaptureProps {
   actionLabel: string
   busy?: boolean
+  /** When true, capture starts after a stable face — no confirm tap. */
+  autoCapture?: boolean
+  paused?: boolean
   onCapture: (embedding: number[]) => Promise<void> | void
   onCancel?: () => void
 }
@@ -11,16 +18,27 @@ interface FaceCaptureProps {
 export function FaceCapture({
   actionLabel,
   busy = false,
+  autoCapture = false,
+  paused = false,
   onCapture,
   onCancel,
 }: FaceCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const onCaptureRef = useRef(onCapture)
+  const capturingRef = useRef(false)
+  const holdUntilClearRef = useRef(false)
+  const hitsRef = useRef(0)
+  const missesRef = useRef(0)
   const [facing, setFacing] = useState<CameraFacing>('user')
   const [ready, setReady] = useState(false)
   const [capturing, setCapturing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [modelsLoading, setModelsLoading] = useState(true)
+
+  useEffect(() => {
+    onCaptureRef.current = onCapture
+  }, [onCapture])
 
   useEffect(() => {
     let cancelled = false
@@ -82,22 +100,69 @@ export function FaceCapture({
     }
   }, [facing])
 
-  async function onClickCapture() {
+  async function runCapture() {
     const video = videoRef.current
-    if (!video || capturing || busy || modelsLoading) return
+    if (!video || capturingRef.current || busy || modelsLoading) return
+    capturingRef.current = true
     setCapturing(true)
     setError(null)
     try {
       const { captureAveragedDescriptor } = await import('../lib/faceCamera')
       const embedding = await captureAveragedDescriptor(video, 3)
-      await onCapture(embedding)
+      await onCaptureRef.current(embedding)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '촬영에 실패했습니다.')
     } finally {
+      capturingRef.current = false
       setCapturing(false)
     }
   }
 
+  useEffect(() => {
+    if (!autoCapture || !ready || modelsLoading || paused || busy) {
+      return
+    }
+
+    let cancelled = false
+
+    const timer = window.setInterval(() => {
+      void (async () => {
+        if (cancelled || capturingRef.current || busy || paused) return
+        const video = videoRef.current
+        if (!video) return
+        const { descriptorFromVideo } = await import('../lib/faceCamera')
+        const descriptor = await descriptorFromVideo(video)
+        if (cancelled) return
+
+        if (!descriptor) {
+          missesRef.current += 1
+          hitsRef.current = 0
+          if (missesRef.current >= FACE_KIOSK_CLEAR_FRAMES) {
+            holdUntilClearRef.current = false
+          }
+          return
+        }
+
+        missesRef.current = 0
+        if (holdUntilClearRef.current) return
+        hitsRef.current += 1
+        if (hitsRef.current < FACE_KIOSK_STABLE_FRAMES) return
+
+        hitsRef.current = 0
+        holdUntilClearRef.current = true
+        await runCapture()
+      })()
+    }, 450)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+    // runCapture closes over busy/modelsLoading; interval restarts when those change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoCapture, ready, modelsLoading, paused, busy])
+
+  const watching = autoCapture && ready && !modelsLoading && !paused && !busy
   const disabled = !ready || capturing || busy || modelsLoading
 
   return (
@@ -110,20 +175,28 @@ export function FaceCapture({
         autoPlay
       />
       {modelsLoading && <p className="muted">얼굴 인식 준비 중…</p>}
+      {autoCapture && watching && !capturing && !busy && (
+        <p className="muted">얼굴을 카메라 정면에 맞춰 주세요.</p>
+      )}
+      {(capturing || busy) && autoCapture && (
+        <p className="muted">확인 중…</p>
+      )}
       {error && (
         <p className="banner banner-error" role="alert">
           {error}
         </p>
       )}
       <div className="btn-row face-capture-actions">
-        <button
-          type="button"
-          className="btn-primary"
-          disabled={disabled}
-          onClick={() => void onClickCapture()}
-        >
-          {capturing || busy ? '확인 중…' : actionLabel}
-        </button>
+        {!autoCapture && (
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={disabled}
+            onClick={() => void runCapture()}
+          >
+            {capturing || busy ? '확인 중…' : actionLabel}
+          </button>
+        )}
         <button
           type="button"
           className="btn-secondary"

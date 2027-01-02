@@ -10,6 +10,7 @@ import {
   renderQrDataUrl,
   rotationLeadMs,
 } from '../lib/qr'
+import { qrFallbackMayRun } from '../lib/facePunch'
 import { canWriteAdmin, isKioskRole, roleLabelKo } from '../lib/roles'
 import { formatChicagoDateTime, formatChicagoTime } from '../lib/time'
 import {
@@ -24,8 +25,9 @@ type WakeLockSentinelLike = {
 }
 
 /**
- * Phase 3: entrance-phone fullscreen rotating QR kiosk.
- * Reuses Phase 2 mint_qr_token; employees paste or scan `/app?token=…`.
+ * Entrance kiosk: face recognition is the default punch path.
+ * Rotating QR stays a fallback and does not mint until the operator opens it
+ * and presses start or test mint.
  */
 export function QrKioskPage() {
   const { profile } = useAuth()
@@ -47,6 +49,8 @@ export function QrKioskPage() {
   const [copied, setCopied] = useState(false)
   const [wakeLockActive, setWakeLockActive] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  /** QR display, start, and test mint stay off until this is opened. */
+  const [qrFallbackOpen, setQrFallbackOpen] = useState(false)
 
   const rotateTimerRef = useRef<number | null>(null)
   const tickTimerRef = useRef<number | null>(null)
@@ -223,6 +227,10 @@ export function QrKioskPage() {
   }
 
   async function startKiosk() {
+    if (!qrFallbackMayRun(qrFallbackOpen)) {
+      setMintError('QR 출퇴근을 먼저 여세요.')
+      return
+    }
     if (!canMint) {
       setMintError('QR 발급은 Master 또는 키오스크만 가능합니다.')
       return
@@ -242,10 +250,15 @@ export function QrKioskPage() {
     clearRotateTimer()
     await releaseWakeLock()
     await exitBrowserFullscreen()
+    void requestWakeLock()
   }
 
   async function onManualMint(e: FormEvent) {
     e.preventDefault()
+    if (!qrFallbackMayRun(qrFallbackOpen)) {
+      setMintError('QR 출퇴근을 먼저 여세요.')
+      return
+    }
     if (!canMint) {
       setMintError('QR 발급은 Master 또는 키오스크만 가능합니다.')
       return
@@ -269,10 +282,15 @@ export function QrKioskPage() {
     else await enterBrowserFullscreen()
   }
 
+  // Keep the entrance screen awake in face mode and while the QR rotator runs.
+  useEffect(() => {
+    void requestWakeLock()
+  }, [])
+
   // Re-acquire wake lock when returning to the tab (Android often drops it).
   useEffect(() => {
     function onVisibility() {
-      if (document.visibilityState === 'visible' && kioskActiveRef.current) {
+      if (document.visibilityState === 'visible') {
         void requestWakeLock()
       }
     }
@@ -325,13 +343,6 @@ export function QrKioskPage() {
           )}
         </div>
 
-        {siteId && (
-          <FaceKioskPanel
-            siteId={siteId}
-            siteName={minted?.site_name ?? sites.find((s) => s.id === siteId)?.name ?? '현장'}
-          />
-        )}
-
         <footer className="kiosk-controls">
           <button
             type="button"
@@ -359,137 +370,175 @@ export function QrKioskPage() {
 
   const setup = (
     <>
-      <section className="panel panel-spaced">
-        <h2>화면 시작</h2>
-
-        {sitesError && (
-          <p className="banner banner-error" role="alert">
-            {sitesError}
-          </p>
-        )}
-
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void startKiosk()
-          }}
-        >
-          <label>
-            현장
-            <select
-              value={siteId}
-              onChange={(e) => setSiteId(e.target.value)}
-              disabled={minting || sites.length === 0 || !canMint}
-              required
-            >
-              {sites.length === 0 && <option value="">활성 현장 없음</option>}
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            TTL (초)
-            <input
-              type="number"
-              min={30}
-              max={3600}
-              step={30}
-              value={ttlSeconds}
-              placeholder={String(DEFAULT_QR_TTL_SECONDS)}
-              onChange={(e) =>
-                setTtlSeconds(Number(e.target.value) || DEFAULT_QR_TTL_SECONDS)
-              }
-              disabled={minting || !canMint}
-            />
-          </label>
-
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={minting || !siteId || !canMint}
-          >
-            키오스크 화면 시작
-          </button>
-        </form>
-      </section>
-
-      <section className="panel panel-spaced">
-        <h2>발급 / 회전 (테스트)</h2>
-        <p className="muted">
-          전체화면 없이 수동 발급. Phase 2 <code>mint_qr_token</code> RPC와
-          동일 — 원문 비밀은 한 번만 표시됩니다.
+      {sitesError && (
+        <p className="banner banner-error" role="alert">
+          {sitesError}
         </p>
-
-        <form className="stack" onSubmit={(e) => void onManualMint(e)}>
-          <button
-            type="submit"
-            className="btn-secondary"
-            disabled={minting || !siteId || !canMint}
-          >
-            {minting ? '발급 중…' : '토큰 발급 / 회전'}
-          </button>
-        </form>
-
-        {mintError && (
-          <p className="banner banner-error" role="alert">
-            {mintError}
-          </p>
-        )}
-
-        {minted && (
-          <div className="token-reveal" role="status">
-            <p className="success-label">Token ready · {minted.site_name}</p>
-            <p className="muted">
-              Valid until {formatChicagoDateTime(minted.valid_to)} ({minted.ttl_seconds}s
-              TTL)
-            </p>
-            {qrDataUrl && (
-              <img
-                className="kiosk-qr kiosk-qr-preview"
-                src={qrDataUrl}
-                alt="Attendance QR preview"
-                width={280}
-                height={280}
-              />
-            )}
-            {qrPayload && (
-              <p className="muted break-all">
-                Scan payload: <code>{qrPayload}</code>
-              </p>
-            )}
-            <code className="token-value">{minted.raw_token}</code>
-            <div className="btn-row">
-              <button type="button" className="btn-secondary" onClick={() => void copyToken()}>
-                {copied ? 'Copied' : 'Copy raw token'}
-              </button>
-            </div>
-            <p className="muted">
-              직원은 <code>/app</code>에 토큰을 붙여 넣거나, 로그인 상태에서 위
-              딥링크를 엽니다.
-            </p>
-          </div>
-        )}
-      </section>
+      )}
 
       {siteId && canMint && (
         <section className="panel panel-spaced">
+          {sites.length > 1 && (
+            <label className="face-kiosk-site">
+              현장
+              <select
+                value={siteId}
+                onChange={(e) => setSiteId(e.target.value)}
+                disabled={minting || sites.length === 0 || !canMint}
+              >
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <FaceKioskPanel
             siteId={siteId}
             siteName={sites.find((s) => s.id === siteId)?.name ?? '현장'}
           />
         </section>
       )}
+
+      {!siteId && !sitesError && (
+        <p className="muted">활성 현장을 불러오는 중이거나 현장이 없습니다.</p>
+      )}
+
+      <section className="panel panel-spaced">
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => setQrFallbackOpen((open) => !open)}
+        >
+          {qrFallbackOpen ? 'QR 대체 닫기' : 'QR 출퇴근'}
+        </button>
+        <p className="muted">
+          기본은 얼굴 인식입니다. QR 표시·시작·발급은 이 버튼을 누른 뒤에만
+          동작합니다.
+        </p>
+      </section>
+
+      {qrFallbackOpen && (
+        <>
+          <section className="panel panel-spaced">
+            <h2>화면 시작</h2>
+
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void startKiosk()
+              }}
+            >
+              <label>
+                현장
+                <select
+                  value={siteId}
+                  onChange={(e) => setSiteId(e.target.value)}
+                  disabled={minting || sites.length === 0 || !canMint}
+                  required
+                >
+                  {sites.length === 0 && <option value="">활성 현장 없음</option>}
+                  {sites.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                TTL (초)
+                <input
+                  type="number"
+                  min={30}
+                  max={3600}
+                  step={30}
+                  value={ttlSeconds}
+                  placeholder={String(DEFAULT_QR_TTL_SECONDS)}
+                  onChange={(e) =>
+                    setTtlSeconds(Number(e.target.value) || DEFAULT_QR_TTL_SECONDS)
+                  }
+                  disabled={minting || !canMint}
+                />
+              </label>
+
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={minting || !siteId || !canMint}
+              >
+                키오스크 화면 시작
+              </button>
+            </form>
+          </section>
+
+          <section className="panel panel-spaced">
+            <h2>발급 / 회전 (테스트)</h2>
+            <p className="muted">
+              전체화면 없이 수동 발급. Phase 2 <code>mint_qr_token</code> RPC와
+              동일 — 원문 비밀은 한 번만 표시됩니다.
+            </p>
+
+            <form className="stack" onSubmit={(e) => void onManualMint(e)}>
+              <button
+                type="submit"
+                className="btn-secondary"
+                disabled={minting || !siteId || !canMint}
+              >
+                {minting ? '발급 중…' : '토큰 발급 / 회전'}
+              </button>
+            </form>
+
+            {mintError && (
+              <p className="banner banner-error" role="alert">
+                {mintError}
+              </p>
+            )}
+
+            {minted && (
+              <div className="token-reveal" role="status">
+                <p className="success-label">Token ready · {minted.site_name}</p>
+                <p className="muted">
+                  Valid until {formatChicagoDateTime(minted.valid_to)} ({minted.ttl_seconds}s
+                  TTL)
+                </p>
+                {qrDataUrl && (
+                  <img
+                    className="kiosk-qr kiosk-qr-preview"
+                    src={qrDataUrl}
+                    alt="Attendance QR preview"
+                    width={280}
+                    height={280}
+                  />
+                )}
+                {qrPayload && (
+                  <p className="muted break-all">
+                    Scan payload: <code>{qrPayload}</code>
+                  </p>
+                )}
+                <code className="token-value">{minted.raw_token}</code>
+                <div className="btn-row">
+                  <button type="button" className="btn-secondary" onClick={() => void copyToken()}>
+                    {copied ? 'Copied' : 'Copy raw token'}
+                  </button>
+                </div>
+                <p className="muted">
+                  직원은 <code>/app</code>에 토큰을 붙여 넣거나, 로그인 상태에서 위
+                  딥링크를 엽니다.
+                </p>
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </>
   )
 
   if (kioskOnly) {
     return (
-      <AppShell title="QR 키오스크" roleLabel={roleLabelKo('kiosk')}>
+      <AppShell title="출퇴근 키오스크" roleLabel={roleLabelKo('kiosk')}>
         {setup}
       </AppShell>
     )
