@@ -50,6 +50,11 @@ export function FaceKioskPanel({ siteId, siteName }: FaceKioskPanelProps) {
             등록된 직원이 카메라를 보면 출근 또는 퇴근이 자동으로 기록됩니다.
             사진은 저장하지 않습니다.
           </p>
+          <p className="muted" lang="es">
+            En la pantalla del quiosco, cuando un empleado registrado mira a la
+            cámara, la entrada o la salida se registra automáticamente. No se
+            guardan fotos.
+          </p>
         </>
       )}
       <FaceCapture

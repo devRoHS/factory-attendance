@@ -975,6 +975,10 @@ select:focus {
   font-weight: 700;
 }
 
+.face-kiosk-panel > .muted {
+  margin: 0.15rem 0;
+}
+
 .face-kiosk-choice {
   display: flex;
   gap: 0.6rem;
