@@ -2,46 +2,89 @@ import { useEffect, useState } from 'react'
 import { FaceCapture } from './FaceCapture'
 import { clockWithFace, type FaceClockResult } from '../lib/face'
 import { FACE_KIOSK_RESULT_MS } from '../lib/facePunch'
+import {
+  kioskLangFromLocale,
+  kioskPunchLabel,
+  kioskText,
+  type KioskLang,
+} from '../lib/kioskCopy'
 import { formatChicagoTime } from '../lib/time'
 
 interface FaceKioskPanelProps {
   siteId: string
   siteName: string
+  onFacePresent?: (present: boolean) => void
+  onBusyChange?: (busy: boolean) => void
+  onResultChange?: (showing: boolean) => void
 }
 
-export function FaceKioskPanel({ siteId, siteName }: FaceKioskPanelProps) {
+export function FaceKioskPanel({
+  siteId,
+  siteName,
+  onFacePresent,
+  onBusyChange,
+  onResultChange,
+}: FaceKioskPanelProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<FaceClockResult | null>(null)
+  const [matchedLang, setMatchedLang] = useState<KioskLang | null>(null)
+
+  function handleFacePresent(present: boolean) {
+    onFacePresent?.(present)
+    if (!present && !result && !busy) {
+      setMatchedLang(null)
+    }
+  }
 
   async function onCapture(embedding: number[]) {
     setBusy(true)
+    onBusyChange?.(true)
     setError(null)
-    const { data, error: clockError } = await clockWithFace(embedding, siteId)
+    setMatchedLang(null)
+    const { data, error: clockError, locale } = await clockWithFace(
+      embedding,
+      siteId,
+    )
     setBusy(false)
+    onBusyChange?.(false)
     if (clockError || !data) {
-      setError(clockError ?? '얼굴 출퇴근에 실패했습니다.')
+      setMatchedLang(locale ? kioskLangFromLocale(locale) : null)
+      setError(clockError ?? kioskText('punchFailed', locale ? kioskLangFromLocale(locale) : null))
       return
     }
+    const lang = kioskLangFromLocale(data.locale ?? locale)
+    setMatchedLang(lang)
     setResult(data)
+    onResultChange?.(true)
   }
 
   useEffect(() => {
     if (!result) return
-    const timer = window.setTimeout(() => setResult(null), FACE_KIOSK_RESULT_MS)
+    const timer = window.setTimeout(() => {
+      setResult(null)
+      setMatchedLang(null)
+      onResultChange?.(false)
+    }, FACE_KIOSK_RESULT_MS)
     return () => window.clearTimeout(timer)
-  }, [result])
+  }, [result, onResultChange])
+
+  const resultLang = result
+    ? kioskLangFromLocale(result.locale)
+    : matchedLang
 
   return (
     <div className="face-kiosk-panel">
       {result ? (
         <div role="status">
           <p className="success-label">
-            {result.full_name} · {result.event_type === 'in' ? '출근 완료' : '퇴근 완료'}
+            {result.full_name} · {kioskPunchLabel(resultLang ?? 'KR', result.event_type)}
           </p>
           <p className="kiosk-countdown">{formatChicagoTime(result.recorded_at)}</p>
           <p className="muted">{result.site_name}</p>
-          <p className="muted">다음 사람을 기다리는 중…</p>
+          <p className="muted kiosk-copy">
+            {kioskText('waiting', resultLang)}
+          </p>
         </div>
       ) : (
         <>
@@ -62,10 +105,12 @@ export function FaceKioskPanel({ siteId, siteName }: FaceKioskPanelProps) {
         autoCapture
         busy={busy}
         paused={busy || Boolean(result)}
+        kioskLang={result ? resultLang : matchedLang}
         onCapture={onCapture}
+        onFacePresent={handleFacePresent}
       />
       {error && !result && (
-        <p className="banner banner-error" role="alert">
+        <p className="banner banner-error kiosk-copy" role="alert">
           {error}
         </p>
       )}
