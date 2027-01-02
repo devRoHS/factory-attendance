@@ -26,6 +26,9 @@ function faceRpcErrorMessage(error: { message: string }): string {
   if (/inactive/i.test(msg)) return '비활성 계정은 얼굴을 등록할 수 없습니다.'
   if (/employee not found/i.test(msg)) return '직원을 찾을 수 없습니다.'
   if (/employee required/i.test(msg)) return '직원을 선택하세요.'
+  if (/event_type required/i.test(msg)) {
+    return '얼굴 자동 출퇴근 SQL이 아직 적용되지 않았습니다. QR로 출퇴근하세요.'
+  }
   return msg
 }
 
@@ -70,12 +73,14 @@ export async function clearFaceTemplate(
 
 export async function clockWithFace(
   embedding: number[],
-  eventType: AttendanceEventType,
   siteId: string,
+  eventType: AttendanceEventType | null = null,
 ): Promise<{ data: FaceClockResult | null; error: string | null }> {
   const parsed = parseFaceEmbedding(embedding)
   if (!parsed) return { data: null, error: '얼굴 정보를 읽지 못했습니다. 다시 촬영하세요.' }
 
+  // Auto mode lets the server choose in/out. Factory-closed still blocks `in`
+  // via the attendance_events trigger; clock-out stays allowed.
   if (eventType === 'in') {
     const closed = await isFactoryClosedOnDate(chicagoTodayYmd())
     if (closed.error) return { data: null, error: closed.error }

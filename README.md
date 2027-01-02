@@ -6,7 +6,7 @@ Small-factory attendance app (~20 people, 4 crews, 12-hour day/night shifts).
 **Hosting:** Cloudflare Pages (GitHub → Pages; see deploy section below)
 
 **Roles:** `master` (full write) · `admin` (desk + schedule/crew edits; accounts, 기록관리, and the QR tab stay Master) · `employee` · `kiosk`.  
-**Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master. The same page can punch by **face** after Master enrolls an employee; QR + employee login stays the fallback.  
+**Kiosk role:** dedicated `profiles.role = 'kiosk'` for the entrance phone so it need not stay logged in as master. Default kiosk mode is **face recognition**: a confident match records clock-in or clock-out with no extra confirm tap, then the screen is ready for the next person. QR display, QR start, and **발급 / 회전 (테스트)** stay inactive until **QR 출퇴근** is pressed; QR + employee login stays the fallback.  
 **Face data:** 128-d embeddings only in `face_templates`. No punch photos. Kiosk and employees cannot read templates.
 **Employee sessions:** Supabase Auth persists to **localStorage** — staff log in once; closing the tab / reopening via QR deep link returns to the clock UI without re-entering credentials. Explicit **로그아웃** / **Sign out** clears the session.  
 **Session timeout:** master and admin idle out after **20 minutes** (header countdown + **연장** / **Extend**). **Employee and kiosk are excluded** (no countdown, no force sign-out).  
@@ -74,9 +74,10 @@ Do these in the [Supabase Dashboard](https://supabase.com/dashboard). **Do not p
    - `supabase/migrations/20270101000015_attendance_method_face.sql` ← add `face` to `attendance_method` (**run alone, then continue**)
    - `supabase/migrations/20270101000016_kiosk_face_attendance.sql` ← face embeddings + `clock_with_face` (after 15 has committed)
    - `supabase/migrations/20270101000017_list_staff_directory_email_text.sql` ← cast directory email to `text` so 계정 can list staff and show 얼굴 등록
+   - `supabase/migrations/20270101000018_kiosk_face_auto_punch.sql` ← face kiosk auto in/out when `event_type` is omitted
 3. Then run `supabase/seed.sql` (creates HK TP2 site + Crew A–D; no real PII).
 
-If earlier phases were already applied, paste only the new files you have not run yet (run `20251216000013` then `20251216000014` for 공장휴무; run `20270101000015` then `20270101000016` for kiosk face attendance; run `20270101000017` if 계정 shows `structure of query does not match function result type`). Existing schedule write policy already lets Admin save the new slot; those files add the enum value and the clock-in block. No new RLS policy is required. Face SQL must be applied in the Dashboard — Pages deploy does not run migrations.
+If earlier phases were already applied, paste only the new files you have not run yet (run `20251216000013` then `20251216000014` for 공장휴무; run `20270101000015` then `20270101000016` for kiosk face attendance; run `20270101000017` if 계정 shows `structure of query does not match function result type`; run `20270101000018` before using hands-free face punch). Existing schedule write policy already lets Admin save the new slot; those files add the enum value and the clock-in block. No new RLS policy is required. Face SQL must be applied in the Dashboard — Pages deploy does not run migrations.
 
 ### 4. Copy API keys into local env (never into chat)
 
@@ -336,12 +337,12 @@ Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00�
 
 1. Deploy or open the app URL on the **spare entrance phone** (Chrome/Samsung Internet preferred).
 2. Sign in as the dedicated **kiosk** user (preferred) — or **master** if you have not created the kiosk account yet. Prefer kiosk so employees who touch the phone cannot reach live/history/export. Admin cannot open the QR screen.
-3. You should be on **QR kiosk** (`/admin/qr`). Kiosk users cannot leave this page via in-app nav.
-4. Choose site + TTL (default 120s) → **Start kiosk display**.
-5. Tap **Fullscreen** if the browser did not enter fullscreen automatically.
-6. Pin the screen (below) so Back / Home do not escape the browser.
+3. You should be on the entrance kiosk (`/admin/qr`). Kiosk users cannot leave this page via in-app nav.
+4. Default mode is **얼굴 출퇴근**. Allow the camera. An enrolled employee looks at the kiosk; a confident match records **출근** or **퇴근** automatically. There is no **출근 확인** / **퇴근 확인** tap and no **다음 사람** / **다른 사람** tap.
+5. QR is the fallback. Press **QR 출퇴근** first. Until that button is pressed, the QR display stays off, **키오스크 화면 시작** is hidden, and **발급 / 회전 (테스트)** does not mint.
+6. After opening QR: choose site + TTL (default 120s) → **키오스크 화면 시작**. Tap **Fullscreen** if needed. Pin the screen (below).
 7. Employees scan the large QR with their phone camera (opens `/app?token=…`) or paste the raw token on `/app`.
-8. Optional face punch on the same kiosk screen: **출근** or **퇴근**, then look at the kiosk camera. Requires prior Master enrollment on **계정**. If the camera or match fails, use QR as before.
+8. Face punch requires prior Master enrollment on **계정**. If the camera or match fails, open **QR 출퇴근** and use QR as before.
 
 The kiosk remints via `mint_qr_token` shortly before TTL expiry so scanners rarely hit a dead code.
 
@@ -391,13 +392,13 @@ Browsers differ; try in order:
 
 ### Face enrollment + kiosk camera punch
 
-Requires migrations `20270101000015` then `20270101000016`, and `20270101000017` if the staff directory fails with a query-structure error. HTTPS (Pages or localhost) is required for the camera.
+Requires migrations `20270101000015` then `20270101000016`, `20270101000017` if the staff directory fails with a query-structure error, and `20270101000018` for hands-free auto in/out. HTTPS (Pages or localhost) is required for the camera. **The owner must run `20270101000018` in the SQL Editor** — Pages deploy does not apply it. Until that SQL is applied, face punch reports that auto attendance SQL is missing; QR still works.
 
 1. Sign in as **master** → **계정** (`/admin/employees`).
 2. On an active **직원** row, tap **등록**. Allow the camera, look straight at it, then **얼굴 등록**. Only the embedding is stored.
-3. On the entrance phone (`kiosk` or master) open `/admin/qr`, choose the site, and use **얼굴 출퇴근**: tap **출근** or **퇴근**, then **출근 확인** / **퇴근 확인**.
-4. Confirm Live status shows the person. History **방법** should read **얼굴**.
-5. If the spare phone camera is weak, lighting is poor, or the match fails, keep using the rotating QR + employee `/app` punch. That path is unchanged.
+3. On the entrance phone (`kiosk` or master) open `/admin/qr`. Face recognition is the default. Look at the camera. A confident match records clock-in or clock-out from the employee’s last punch (open clock-in within 18 hours → **퇴근**, otherwise **출근**). The result stays briefly, then the kiosk waits for the next face. The same person must step out of frame before another punch.
+4. Confirm Live status shows the person. History **방법** should read **얼굴**. Times stay America/Chicago.
+5. If the spare phone camera is weak, lighting is poor, or the match fails, press **QR 출퇴근**, then start the rotator or use **발급 / 회전 (테스트)**. Those QR actions stay inactive until that button is pressed.
 
 Hardware note: matching runs in the browser with a compact detector. An old entrance phone may be slow, need a camera flip, or fail in factory glare. There is no liveness check, so a printed photo can still fool this browser path.
 
@@ -488,7 +489,7 @@ The idle timer is an **app idle timer**, separate from Supabase JWT expiry. If J
 | `clock_with_qr(raw_token, event_type)` | active employee/admin/master (not kiosk) | Hash-compare valid token; insert `attendance_events` (`method=qr`) |
 | `enroll_face_template(employee_id, embedding)` | **master** | Store/replace employee embedding; no photo |
 | `list_face_enrollment()` | **master** | Enrollment timestamps only (no embeddings) |
-| `clock_with_face(embedding, event_type, site_id)` | **master** or kiosk | Match enrolled employee; insert `method=face`; kiosk still cannot punch as itself |
+| `clock_with_face(embedding, event_type, site_id)` | **master** or kiosk | Match enrolled employee; insert `method=face`. Null `event_type` auto-selects in/out. Kiosk still cannot punch as itself |
 
 Shifts (wall clock, America/Chicago): **Day** 06:00–18:00 · **Night** 18:00–06:00 (+1 day).
 
@@ -538,7 +539,7 @@ wrangler.toml        Optional Pages CLI / project name (no secrets)
 7. **Cloudflare Pages** — HTTPS URL for phones/kiosk ✅  
 8. **Account provisioning** — `/admin/employees` + Edge Function (employee \| admin) ✅  
 9. Polish / location soft (later)  
-10. **Kiosk face attendance** — Master enrolls embeddings; entrance camera matches; QR fallback remains  
+10. **Kiosk face attendance** — Master enrolls embeddings; entrance camera matches and records automatically; QR fallback stays behind **QR 출퇴근**  
 
 ---
 
