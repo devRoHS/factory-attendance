@@ -5,11 +5,13 @@
 -- 2-minute duplicate reject, America/Chicago recorded_at, and "kiosk cannot
 -- punch as itself" stay in place. QR mint/clock RPCs are unchanged.
 -- Pages deploy does not apply this file — run it in the SQL Editor.
+-- Postgres requires every argument after one with a default to also have a
+-- default. p_site_id therefore defaults to null and is still required below.
 
 create or replace function public.clock_with_face(
   p_embedding real[],
   p_event_type public.attendance_event_type default null,
-  p_site_id uuid
+  p_site_id uuid default null
 )
 returns jsonb
 language plpgsql
@@ -39,6 +41,10 @@ begin
 
   if not public.face_embedding_is_valid(p_embedding) then
     raise exception 'invalid face embedding' using errcode = '22023';
+  end if;
+
+  if p_site_id is null then
+    raise exception 'site not found or inactive' using errcode = 'P0002';
   end if;
 
   select s.name into v_site_name
